@@ -141,9 +141,17 @@ pub(crate) fn caller(app: &App, headers: &HeaderMap, owner: Option<String>) -> A
   }
   // The console face's guard has held the call to the manifest's role and owner key; the key names the account.
   let key = header_text(headers, OWNER_KEY_HEADER)
-    .ok_or_else(|| ApiError::forbidden("The call carries no Owner-Key."))?;
+    .ok_or_else(|| {
+      ApiError::forbidden("The call carries no Owner-Key.")
+        .who_may("a console call naming the signed-in person's account in Owner-Key")
+        .next("Call through the console with the reader's Owner-Key, or with the service token and an owner query.")
+    })?;
   if key.chars().count() > KEY_MAX {
-    return Err(ApiError::forbidden("The Owner-Key is longer than 200 characters."));
+    return Err(
+      ApiError::forbidden("The Owner-Key is longer than 200 characters.")
+        .who_may("a console call whose Owner-Key is an account's key of at most 200 characters")
+        .next("Name the account's own key in Owner-Key."),
+    );
   }
   Ok(Caller {
     service: false,
@@ -167,7 +175,13 @@ impl Reach {
     if self.access.writes() {
       Ok(())
     } else {
-      Err(ApiError::forbidden("The note is shared with the caller to read only."))
+      Err(
+        ApiError::forbidden("The note is shared with the caller to read only.")
+          .who_may("the note's owner, and members the note is shared with to edit")
+          .next(
+            "Ask the note's owner to share it with you to edit, or duplicate it and write in your copy.",
+          ),
+      )
     }
   }
 
@@ -176,7 +190,11 @@ impl Reach {
     if self.access == Access::Owner {
       Ok(())
     } else {
-      Err(ApiError::forbidden("Only the note's owner does this."))
+      Err(
+        ApiError::forbidden("Only the note's owner does this.")
+          .who_may("the note's owner")
+          .next("Ask the note's owner to do it, or duplicate the note and do it on your copy."),
+      )
     }
   }
 

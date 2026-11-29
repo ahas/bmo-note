@@ -1,0 +1,11 @@
+# Generated from bmo-app.toml by bmo-app-sdk's bmo-app-declare.
+# Change the manifest and run `bmo-app-declare bmo-app.toml` again; do not hand-edit this file.
+# This service's standing line in every agent's brain: when to reach for it. How its tools are
+# called is their skill's and manual's, handed with a tool's first call in a session.
+held_by = "note"
+
+[[memory]]
+key = "note.when"
+type = "tip"
+recall_condition = "a note the person keeps in the console"
+text = "No agent tool reaches the notes; tell the person to open the note in the console's note screen."

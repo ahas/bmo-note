@@ -66,7 +66,8 @@ pub async fn serve_on(
   };
   let app = App::new(settings, store);
   let stopping = Arc::clone(&app);
-  bmo_app_service::serve_until(listener, router(app, face), async move {
+  let running_work = bmo_app_service::manifest!()?.running_work;
+  bmo_app_service::serve_as_until(listener, router(app, face), running_work, async move {
     stop.await;
     stopping.events.stop();
   })

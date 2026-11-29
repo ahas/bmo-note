@@ -51,11 +51,11 @@ fn an_untitled_document_takes_its_first_line_and_a_copy_takes_its_title() {
 fn a_shape_other_than_a_document_is_refused() {
   assert!(checked(&json!({ "type": "doc", "content": [] }), 100).is_ok());
   for wrong in [json!("doc"), json!({ "type": "page" }), json!({ "type": "doc", "content": [1] })] {
-    assert_eq!(checked(&wrong, 100).map_err(|error| error.code), Err("bad-doc"));
+    assert_eq!(checked(&wrong, 100).map_err(|error| error.code), Err("bad-doc".to_owned()));
   }
   assert_eq!(
     checked(&json!({ "type": "doc", "content": [] }), 10).map_err(|error| error.code),
-    Err("too-large")
+    Err("too-large".to_owned())
   );
   assert!(parsed(&[0x01, 0x02]).is_none(), "the earlier editor's bytes are no document");
 }

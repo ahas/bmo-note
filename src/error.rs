@@ -2,6 +2,7 @@
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use bmo_app_service::{Refusal, Refused};
 
 /// Every code the service answers, each with its status and what it means.
 pub const CODES: [(&str, u16, &str); 18] = [
@@ -25,12 +26,15 @@ pub const CODES: [(&str, u16, &str); 18] = [
   ("failed", 500, "the service failed"),
 ];
 
-/// A refusal or a failure.
+/// A refusal or a failure: its status, code and sentence, and for a refusal of what the caller may not do, who
+/// may do it and the step the caller takes instead (`docs/api.md`, 「Codes」).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApiError {
   pub status: u16,
-  pub code: &'static str,
+  pub code: String,
   pub error: String,
+  pub who_may: Option<String>,
+  pub next: Option<String>,
 }
 
 impl ApiError {
@@ -43,9 +47,23 @@ impl ApiError {
 
     Self {
       status,
-      code,
+      code: code.to_owned(),
       error: error.into(),
+      who_may: None,
+      next: None,
     }
+  }
+
+  /// Who may do what was refused.
+  pub fn who_may(mut self, who: impl Into<String>) -> Self {
+    self.who_may = Some(who.into());
+    self
+  }
+
+  /// The step the caller takes instead.
+  pub fn next(mut self, next: impl Into<String>) -> Self {
+    self.next = Some(next.into());
+    self
   }
 
   pub fn bad_request(error: impl Into<String>) -> Self {
@@ -121,9 +139,34 @@ impl ApiError {
   }
 }
 
+impl From<Refused> for ApiError {
+  fn from(refused: Refused) -> Self {
+    let Refusal {
+      code,
+      error,
+      who_may,
+      next,
+    } = refused.refusal;
+
+    Self {
+      status: refused.status.as_u16(),
+      code,
+      error,
+      who_may,
+      next,
+    }
+  }
+}
+
 impl IntoResponse for ApiError {
   fn into_response(self) -> Response {
     let status = StatusCode::from_u16(self.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    bmo_app_service::code_problem(status, self.code, self.error)
+    let refusal = Refusal {
+      code: self.code,
+      error: self.error,
+      who_may: self.who_may,
+      next: self.next,
+    };
+    bmo_app_service::refusal(status, refusal)
   }
 }

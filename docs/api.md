@@ -425,6 +425,15 @@ token_file` holds:
 
 ## Codes
 
+Every failure is the platform's refusal shape (bmo-app-sdk's `docs/service.md`, 「Refusals and notices」): `code`
+and `error`, and on a refusal of what the caller may not do, `whoMay`, who may do it, and `next`, the step the
+caller takes instead. A 403 `forbidden` carries both: a member holding `read` is told the owner and the members
+holding `edit` may write, and to ask the owner for `edit` or duplicate the note; a member asking what is the
+owner's alone is told the owner may, and to ask them or work on a copy; a comment's or a thread's deletion
+names its author and the owner; a removal names the platform administrator; a console call without a usable
+`Owner-Key` names a call carrying the reader's key. A failure that is no refusal of the caller leaves both
+fields out.
+
 Beside the common codes of bmo-chat's `docs/conventions.md` (`bad-request`, `unauthorized`, `forbidden`,
 `no-route`, `not-found`, `gone`, `failed`), each answered as it stands there:
 

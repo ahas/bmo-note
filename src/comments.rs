@@ -182,7 +182,11 @@ async fn delete_thread(
     return Ok(StatusCode::NO_CONTENT.into_response());
   };
   if reach.access != Access::Owner && standing.author != reach.account {
-    return Err(ApiError::forbidden("Only the thread's author or the note's owner deletes it."));
+    return Err(
+      ApiError::forbidden("Only the thread's author or the note's owner deletes it.")
+        .who_may("the thread's author and the note's owner")
+        .next("Ask the thread's author or the note's owner to delete it, or reply in the thread instead."),
+    );
   }
   if app.store.delete_thread(&reach.owner, &id, &thread).map_err(ApiError::failed)? {
     publish(&app, &reach, &id, &thread);
@@ -205,7 +209,11 @@ async fn delete_comment(
     return Ok(StatusCode::NO_CONTENT.into_response());
   };
   if reach.access != Access::Owner && written.author != reach.account {
-    return Err(ApiError::forbidden("Only the comment's author or the note's owner deletes it."));
+    return Err(
+      ApiError::forbidden("Only the comment's author or the note's owner deletes it.")
+        .who_may("the comment's author and the note's owner")
+        .next("Ask the comment's author or the note's owner to delete it, or reply to it instead."),
+    );
   }
   if app
     .store

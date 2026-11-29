@@ -13,6 +13,7 @@ data_folder = "note"
 service_port = 13129
 port_name = "note.server"
 checkout = "~/repos/ahas/bmo/services/note"
+holder = "note"
 base_libraries = ["bmo-console-face"]
 shared_versions = "bmo-chat"
 test_setup = ["cd client && bun scripts/install.ts"]
@@ -55,3 +56,14 @@ value = "http://127.0.0.1:{{port.note.server}}"
 file = "env/web-console.env"
 key = "NOTE_TOKEN"
 value = "{{token.note.console}}"
+
+# The service's standing line in every agent's brain, held by its holder: when to reach for it.
+[[memory]]
+key = "note.when"
+type = "tip"
+recall_condition = "a note the person keeps in the console"
+text = "No agent tool reaches the notes; tell the person to open the note in the console's note screen."
+
+# The release a person's machine runs, packed as an artifact: what it keeps beside the binaries.
+[artifact]
+keep = ["client/dist", "settings.toml"]
