@@ -1,0 +1,16 @@
+# What Notes is in the store: a built-in extension this service declares of itself at every deployment
+# (bmo-pocket's docs/catalogue.md, 「Built-in extensions」). A person switches it off rather than uninstalling
+# it, and its contributions name what it contributes rather than files, since nothing of a built-in travels
+# in a bundle.
+
+name = "note"
+display_name = "Notes"
+publisher = "bmo"
+description = "Writes notes as rich-text documents, links them to one another and shares them, with comments and AI help on each."
+icon_name = "i-material-symbols-edit-note-outline"
+categories = ["app"]
+repository = "https://github.com/ahas/bmo-note"
+
+[contributes]
+apps = ["note"]
+memory_packs = ["note.when"]
