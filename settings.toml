@@ -37,6 +37,7 @@ address = ""
 token_file = "agency.token"
 # The role whose agents answer an ask.
 role = "note-assistant"
-# The supervisor the platform administrator's asks are asked under; empty, they are asked under none and stand
-# under the deployment's own account. A member's are asked under their own BMO, u<key>.
+# The supervisor a platform administrator's ask is asked under, in place of his own BMO; the account its own
+# registration in agency is filed under answers the ask, or that supervisor's organisation unit where no account
+# files it. Empty, an administrator is asked for as any other reader, under his own BMO, u<key>.
 supervisor = ""

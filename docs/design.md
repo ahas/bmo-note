@@ -298,8 +298,10 @@ search, links and comments, and shows the notes through a console bundle under i
   language.
 - **The note assistant answers.** An ask goes to the note service's Agent route (`docs/api.md`, 「Agent」) with
   the passage in the note's line grammar, the rule or the reader's words and the rounds before it; the service
-  asks an agent of agency's `note-assistant` role under the reader's own account — his own BMO's account for a
-  member, the deployment's for the platform administrator — on a session of agency's plain line, whose system
+  asks an agent of agency's `note-assistant` role under an account that is always somebody's — a reader's own BMO's
+  account, the platform administrator's under the deployment's `[agent] supervisor` where one is named and then
+  under the account or the organisation unit agency files that supervisor under — on a session of agency's plain
+  line, whose system
   prompt is the service's own instructions and nothing else, and which holds no tool and no MCP server, so the
   agent reads the passage it is handed and no other note. The role's
   road is the deployment's default answerer's (agency's `docs/agent-roles.md`, 「The note-assistant role」).

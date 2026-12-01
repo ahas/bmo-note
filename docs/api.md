@@ -157,14 +157,19 @@ A service-token call on these routes answers for the `owner` it names; one namin
 - **Who asks.** It needs the note live and the caller's writes, as a save does: a member holding `read` is 403
   `forbidden`, and a note the caller does not reach live is 404 `not-found`. Agency is asked nothing then.
 - **What it asks.** One slot of the role `[agent] role` names, `note-assistant`, under an owner of its own,
-  asked under the reader's own BMO, `u<key>`, so it is let in on an agent of the reader's account alone; the
-  platform administrator's — a console call whose `Owner-Role` is `administrator` — under the supervisor
-  `[agent] supervisor` names, or under none where it names none, so it stands under the deployment's own
-  account. A slot agency answers under another account than the one asked for is given back unused and the ask
-  is 502 `unanswered`. A member's account that holds no agent of the role is first given one, named
-  `<role>-u<key>`, on the road and the settings of the role's agent of no account. On the slot, once it is let
-  in, one session on agency's `plain` line with the service's own instructions for the mode as its
-  `systemPrompt` and no tool allowed, and one turn. The turn's whole prompt is one JSON object: `noteId`, `title`
+  asked under the reader's own BMO, `u<key>`, so it is let in on an agent of the reader's account alone; a
+  platform administrator's — a console call whose `Owner-Role` is `administrator` — under the supervisor `[agent]
+  supervisor` names, or under his own BMO where it names none. Which account answers is agency's to say and never
+  this service's, which judges no supervisor by the letters of its name: where a supervisor is named it reads that
+  supervisor's own registration from agency (`GET /supervisors/{supervisorName}`) and takes the account that row is
+  filed under, or runs on its organisation unit where no account files it. A supervisor filed under neither, and a
+  name agency holds no row for, answer nothing: the ask is refused before a slot is asked, since agency itself
+  admits such a slot and only refuses the turn that runs on it. A slot agency answers under another account than
+  the one asked for is given back unused and the ask is 502 `unanswered`. An account that holds no agent of the
+  role is first given one, named `<role>-u<key>`, on the road and the settings of the role's agent of no account.
+  On the slot, once it is let in, one session on
+  agency's `plain` line with the service's own instructions for the mode as its `systemPrompt` and no tool
+  allowed, and one turn. The turn's whole prompt is one JSON object: `noteId`, `title`
   (the stored note's), `lines`, `instruction` and `rounds`, each `by` (`person` or `assistant`) and `text`.
   Whatever the ask ends in, everything it held is given back by its owner. The service waits for the slot and the
   turn however long they take; a caller that lets go ends the ask, and what it held is given back all the same.
@@ -176,8 +181,9 @@ A service-token call on these routes answers for the `owner` it names; one namin
   the lines and the title the session last read; one that names none drops the talk's session. A talk's session
   is dropped once it stands idle for an hour, and the longest idle goes first past the 256 talks the service
   keeps; the service keeps them in its memory alone.
-- **Refusals.** 503 `no-agent` where no agency is named or its token cannot be read; 502 `unanswered` where
-  agency refused a step, could not be reached, or the turn ended with no answer, the `error` naming why.
+- **Refusals.** 503 `no-agent` where no agency is named, its token cannot be read, or the supervisor the settings
+  name for an administrator's ask is filed under neither an account nor an organisation unit; 502 `unanswered`
+  where agency refused a step, could not be reached, or the turn ended with no answer, the `error` naming why.
 
 ### Folders
 
@@ -435,7 +441,8 @@ token_file` holds:
 
 | Unit | Route | Why |
 |---|---|---|
-| agency | `GET /role-agents?role=`, `POST /role-agents` | the reader's account's agent of the role, given one where it holds none |
+| agency | `GET /supervisors/{supervisorName}` | whose the supervisor an administrator's ask is asked under is: the account its registration is filed under, or its organisation unit |
+| agency | `GET /role-agents?role=`, `POST /role-agents` | the account's agent of the role, given one where it holds none |
 | agency | `POST /slot-requests`, `PATCH /slot-requests/{token}`, `DELETE /slot-requests?owner=` | the ask's slot, waited for and given back |
 | agency | `POST /sessions`, `POST /sessions/{sessionId}/turns` | the ask's session on the slot, continuing a talk's session where one is kept, and its one turn |
 
@@ -488,4 +495,4 @@ deployment's root, where `settings.local.toml` links to the data root's `env/not
 | `agent` | `address` | agency's control address; empty, the Agent answers `no-agent` |
 | `agent` | `token_file` | the file holding agency's token (`agency.token` where none is set); a relative one is read under the data root's `env/` folder |
 | `agent` | `role` | the role whose agents answer, `note-assistant` where none is set |
-| `agent` | `supervisor` | the supervisor the platform administrator's asks are asked under; empty where none is set, so they stand under the deployment's own account |
+| `agent` | `supervisor` | the supervisor a platform administrator's ask is asked under, whose own registration in agency says which account answers it; empty where none is set, and such an ask then goes under the administrator's own BMO as any reader's does |

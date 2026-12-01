@@ -1,6 +1,7 @@
 //! The Agent (`docs/api.md`, 「Agent」, `docs/design.md`, 「Agent」, 「The talk panel」): one ask over a passage of a
-//! note, or over the whole note, answered by an agent of the note-assistant role under the reader's own account.
-//! Each ask is one slot of the role asked under the reader's supervisor, one session started on it on agency's
+//! note, or over the whole note, answered by an agent of the note-assistant role under an account that is always
+//! somebody's: the reader's own, or the one the supervisor the settings name for a platform administrator is filed
+//! under. Each ask is one slot of the role asked under that supervisor, one session started on it on agency's
 //! plain line with the unit's instructions and no tool, and one turn; everything the ask held of agency is given
 //! back by its owner as the ask ends, however it ends. A talk's next round continues the session its last round
 //! answered on, handed only what changed since that session last read the note.
@@ -176,8 +177,8 @@ pub struct Talk {
   pub used: Instant,
 }
 
-/// Whose talk over which note: the reader's account (empty for the deployment's own), the note's owner and id,
-/// and the talk's own name.
+/// Whose talk over which note: the asker's account (empty where its supervisor stands under an organisation
+/// unit), the note's owner and id, and the talk's own name.
 type TalkKey = (String, String, String, String);
 
 /// The talks whose session the service keeps, in its memory alone (`docs/api.md`, 「Agent」).
@@ -217,30 +218,53 @@ pub fn routes() -> Router<Arc<App>> {
   Router::new().route("/notes/{noteId}/agent", post(ask_agent))
 }
 
-/// Whose account an ask stands under: the supervisor its slot is asked under, none for the deployment's own, and
-/// the account agency must answer the slot under, none for the deployment's own.
+/// Whose account an ask stands under: the supervisor its slot is asked under, and the account agency must answer
+/// the slot under, none where the supervisor stands under an organisation unit and its pool answers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Asker {
-  pub supervisor: Option<String>,
+  pub supervisor: String,
   pub account: Option<String>,
 }
 
-/// The asker of a call: the platform administrator's asks stand under the deployment's own account, asked under
-/// the supervisor the settings name where they name one; every other reader's under their own BMO, `u<key>`.
-fn asker(app: &App, headers: &HeaderMap, account: &str) -> Answer<Asker> {
+/// Whose a supervisor is, read from the registration agency holds for it.
+enum Owner {
+  /// An account's own: its agents answer.
+  Account(String),
+  /// An organisation unit's: the unit's pool answers.
+  Unit,
+}
+
+/// The asker of a call: every reader's own BMO, `u<key>`, in their own account, a platform administrator's the
+/// supervisor the settings name for these asks where they name one. Which account answers is never the service's
+/// to choose and never read off a name: it is the account that supervisor's own registration is filed under, or
+/// its organisation unit where no account files it. A supervisor filed under neither answers nothing, so the ask
+/// is refused — the service takes no seat of its own for an ask it cannot place.
+async fn asker(app: &App, agency: &Agency, headers: &HeaderMap, account: &str) -> Answer<Asker> {
   let console = !credential(app, headers)?;
   let role = headers.get(OWNER_ROLE_HEADER).and_then(|value| value.to_str().ok()).map(str::trim);
-  if console && role == Some(ADMINISTRATOR) {
-    let named = app.settings.agent.supervisor.trim();
+  let named = app.settings.agent.supervisor.trim();
+  let administrator = console && role == Some(ADMINISTRATOR);
+  if !administrator || named.is_empty() {
+    // Every reader asks under their own BMO, the administrator among them where no other is named for them.
     return Ok(Asker {
-      supervisor: (!named.is_empty()).then(|| named.to_owned()),
-      account: None,
+      supervisor: format!("u{account}"),
+      account: Some(account.to_owned()),
     });
   }
-  Ok(Asker {
-    supervisor: Some(format!("u{account}")),
-    account: Some(account.to_owned()),
-  })
+  match agency.owner_of(named).await.map_err(ApiError::unanswered)? {
+    Some(Owner::Account(owner)) => Ok(Asker {
+      supervisor: named.to_owned(),
+      account: Some(owner),
+    }),
+    Some(Owner::Unit) => Ok(Asker {
+      supervisor: named.to_owned(),
+      account: None,
+    }),
+    None => Err(ApiError::no_agent(format!(
+      "The supervisor {named} is filed under no account and no organisation unit, so no agent answers an \
+       administrator's ask."
+    ))),
+  }
 }
 
 async fn ask_agent(
@@ -271,8 +295,8 @@ async fn ask_agent(
       return Err(ApiError::bad_request("A talk is named over the whole note, in 1 to 100 characters."));
     }
   };
-  let asker = asker(&app, &headers, &reach.account)?;
   let agency = Agency::of(&app)?;
+  let asker = asker(&app, &agency, &headers, &reach.account).await?;
   let title = row.meta.title.clone();
   let whole = prompt(&id, &title, &ask);
   let key =
@@ -336,7 +360,13 @@ impl Agency {
     })
   }
 
-  async fn call(&self, method: reqwest::Method, path: &str, body: Option<&Value>) -> Result<Value, String> {
+  /// One call made: its status and the body it answered with, whatever it answered.
+  async fn send(
+    &self,
+    method: reqwest::Method,
+    path: &str,
+    body: Option<&Value>,
+  ) -> Result<(reqwest::StatusCode, Value), String> {
     let mut request = self
       .http
       .request(method.clone(), format!("{}{path}", self.address))
@@ -347,15 +377,35 @@ impl Agency {
     let response = request.send().await.map_err(|why| format!("agency could not be reached: {why}"))?;
     let status = response.status();
     let answer: Value = response.json().await.unwrap_or_default();
-    if status.is_success() {
-      Ok(answer)
-    } else {
-      Err(format!(
-        "{method} {path} answered {} {}",
-        status.as_u16(),
-        answer["code"].as_str().unwrap_or("")
-      ))
+    Ok((status, answer))
+  }
+
+  /// Whose `name` is, as agency's own registration files it: an account's, an organisation unit's, or nobody's —
+  /// which is how a name agency holds no row for reads too. Agency files a supervisor, so agency is the one asked:
+  /// the service never judges a supervisor by the letters of its name.
+  async fn owner_of(&self, name: &str) -> Result<Option<Owner>, String> {
+    let get = reqwest::Method::GET;
+    let path = format!("/supervisors/{name}");
+    let (status, row) = self.send(get.clone(), &path, None).await?;
+    if status == reqwest::StatusCode::NOT_FOUND {
+      return Ok(None);
     }
+    if !status.is_success() {
+      return Err(refused(&get, &path, status, &row));
+    }
+    Ok(match (row["ownerAccount"].as_i64(), row["ownerUnit"].is_number()) {
+      (Some(account), _) => Some(Owner::Account(account.to_string())),
+      (None, true) => Some(Owner::Unit),
+      (None, false) => None,
+    })
+  }
+
+  async fn call(&self, method: reqwest::Method, path: &str, body: Option<&Value>) -> Result<Value, String> {
+    let (status, answer) = self.send(method.clone(), path, body).await?;
+    if status.is_success() {
+      return Ok(answer);
+    }
+    Err(refused(&method, path, status, &answer))
   }
 
   /// The account's agent of the role: found where one stands under it, else added on the road and settings of the
@@ -429,16 +479,14 @@ impl Agency {
     continues: Option<(&str, &str)>,
     note: &str,
   ) -> Answer<Answered> {
-    let mut asked = json!({
+    let asked = json!({
       "requestKey": owner,
       "owner": owner,
       "role": self.role,
       "source": SOURCE,
       "title": format!("note {note}"),
+      "askedBy": asker.supervisor,
     });
-    if let Some(supervisor) = &asker.supervisor {
-      asked["askedBy"] = json!(supervisor);
-    }
     let slot = self
       .call(reqwest::Method::POST, "/slot-requests", Some(&asked))
       .await
@@ -447,11 +495,11 @@ impl Agency {
       .as_str()
       .ok_or_else(|| ApiError::unanswered("agency named no slot"))?
       .to_owned();
-    // A slot agency put under another account than the reader's would run on another's seat: it is not used.
+    // A slot agency put under another account than the asker's own would run on another's seat: it is not used.
     if slot["account"].as_str() != asker.account.as_deref() {
       return Err(ApiError::unanswered(format!(
         "the slot asked under {} stands under another account",
-        asker.supervisor.as_deref().unwrap_or("no supervisor")
+        asker.supervisor
       )));
     }
     let mut state = slot["state"].as_str().unwrap_or("waiting").to_owned();
@@ -513,6 +561,11 @@ impl Agency {
       }),
     }
   }
+}
+
+/// Why a call to agency was no answer: the step and what it came back with.
+fn refused(method: &reqwest::Method, path: &str, status: reqwest::StatusCode, answer: &Value) -> String {
+  format!("{method} {path} answered {} {}", status.as_u16(), answer["code"].as_str().unwrap_or(""))
 }
 
 /// What an ask holds of agency, given back by its owner once the ask ends; an ask dropped before then, its caller

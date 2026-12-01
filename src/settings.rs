@@ -66,7 +66,8 @@ pub struct Notes {
 }
 
 /// The note assistant the Agent asks (`docs/api.md`, 「Agent」): agency's control port, the file holding its
-/// token, the role whose agents answer, and the supervisor an administrator's asks are asked under.
+/// token, the role whose agents answer, and the supervisor an administrator's asks are asked under, whose own
+/// registration says which account answers them.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Agent {
   /// Agency's control address; empty, the Agent answers nothing.
@@ -75,7 +76,8 @@ pub struct Agent {
   pub token_file: PathBuf,
   /// The role whose agents answer an ask.
   pub role: String,
-  /// The supervisor the platform administrator's asks are asked under; empty, none.
+  /// The supervisor an administrator's ask is asked under, in place of his own BMO; empty, he is asked for as any
+  /// other reader is. The account that answers for a named supervisor is the one agency files it under.
   pub supervisor: String,
 }
 
