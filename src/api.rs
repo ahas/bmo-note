@@ -87,6 +87,7 @@ fn screens() -> Router<Arc<App>> {
     .merge(crate::folders::routes())
     .merge(own::routes())
     .merge(share::routes())
+    .merge(crate::project_source::routes())
 }
 
 /// Who calls.

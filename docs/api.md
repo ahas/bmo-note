@@ -329,6 +329,22 @@ service token or the console credential (「Console」):
 A token that opens nothing, an ended link's, an unknown one's, or one whose note stands in the trash, is
 404 `not-found`.
 
+## As a project's source
+
+The note service answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
+project links a note and its screen and agents read it. The three reads stand under `/project-source`, each called
+with the service token and the reader's account in `Owner-Key`, and each answers only the notes that reader reads:
+their own live notes and the live notes shared with them. A note's reference is `<owner>:<id>`, and its one kind is
+`note`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/project-source/find?kind=&q=&limit=` | The reader's notes whose title or text holds `q`, best first as the search ranks them, or the reader's own newest changed where `q` names nothing — `items`, each `ref` and `title`; at most 50, 20 where no limit is given |
+| POST | `/project-source/resolve` | For `refs` (at most 200), each `ref` with `state`: `ok` with `title`, `icon`, `changedAt` and `path`, the console path that opens it; `gone` for the reader's own note that no longer lives; `refused` for any other note, whatever stands at its reference |
+| GET | `/project-source/read?ref=` | The note's title and text as plain text, `text` and `truncated`, at most 100,000 characters; 403 where the reader does not read it |
+
+A call carrying the console credential is refused 403: the contract is a unit's, never a screen's.
+
 ## Removing an account
 
 The platform administrator deleting an account or an organisation unit for good takes what the note keeps of it.
