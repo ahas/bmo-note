@@ -330,7 +330,9 @@ struct Answered {
 
 /// Agency's control port, as the settings name it.
 #[derive(Clone)]
-struct Agency {
+pub struct Agency {
+  /// The client of agency's address, on the road the base gives it: its socket beside its port where one
+  /// answers on this machine, its address everywhere else.
   http: reqwest::Client,
   address: String,
   token: String,
@@ -339,7 +341,7 @@ struct Agency {
 
 impl Agency {
   /// The agency the settings name, its token read now; none named, the Agent answers nothing.
-  fn of(app: &App) -> Answer<Self> {
+  pub fn of(app: &App) -> Answer<Self> {
     let settings = &app.settings.agent;
     let address = settings.address.trim().trim_end_matches('/').to_owned();
     if address.is_empty() {
@@ -348,8 +350,7 @@ impl Agency {
     let token = std::fs::read_to_string(app.settings.agent_token_path())
       .map(|token| token.trim().to_owned())
       .map_err(|_| ApiError::no_agent("Agency's token could not be read."))?;
-    let http = reqwest::Client::builder()
-      .no_proxy()
+    let http = bmo_app_transport::apply(reqwest::Client::builder().no_proxy(), &address)
       .build()
       .map_err(|why| ApiError::failed(why.to_string()))?;
     Ok(Self {
@@ -358,6 +359,11 @@ impl Agency {
       token,
       role: settings.role.clone(),
     })
+  }
+
+  /// One call of agency's control road: its answer read as JSON, whatever its status.
+  pub async fn control(&self, method: reqwest::Method, path: &str) -> Result<Value, String> {
+    self.send(method, path, None).await.map(|(_, answer)| answer)
   }
 
   /// One call made: its status and the body it answered with, whatever it answered.

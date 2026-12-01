@@ -28,5 +28,6 @@ its JSON in the unit's own store, with its links and comment threads, and edited
 - **Versions:** the set's, read off the git tags when a build is made, as bmo-chat's `docs/conventions.md`
   「Versions」 states; the manifests' version fields are placeholders that never move; no sibling version pins.
 - Depend only on the shared crates this repository's manifests name and base libraries it is
-  declared to take; other units through their documented APIs. The note service calls agency alone, for the
+  declared to take; other units through their documented APIs, over HTTP on the road the transport gives
+  them. The note service calls agency alone, for the
   Agent's asks (`docs/api.md`, 「Calls the note service makes」).

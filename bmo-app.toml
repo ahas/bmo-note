@@ -15,7 +15,7 @@ port_name = "note.server"
 checkout = "~/repos/ahas/bmo/services/note"
 holder = "note"
 extension = "bmo-extension.toml"
-base_libraries = ["bmo-console-face"]
+base_libraries = ["bmo-app-transport", "bmo-console-face"]
 shared_versions = "bmo-chat"
 test_setup = ["cd client && bun scripts/install.ts"]
 
