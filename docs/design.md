@@ -278,8 +278,11 @@ search, links and comments, and shows the notes through a console bundle under i
   width and the reader may go on writing while the answer comes; below that width it rises from the
   bottom edge as a drawer. It never covers the note at either end of its width: its bounds are clamped
   by the row it stands in, so the note keeps a readable column while the row can give one, and below
-  that the panel holds the narrowest column a chat line and its input read in. The width the reader
-  drags stands whole while there is room for it and comes back when a wider row returns. Its key stands
+  that the panel holds the narrowest column a chat line and its input read in. That line is the panel's
+  leading edge and the layer's shared handle, the one line between the two with its wide grab room drawn
+  over them: the reader drags it, or steps it by the arrow keys, between 260 and 640 pixels, 320 at
+  first, and the width is kept in that browser. The width the reader drags stands whole while there is
+  room for it and comes back when a wider row returns. Its key stands
   at the format bar's trailing edge, and the panel closes by its own close key. A turn whose panel is closed
   still stands, and its change lands in the note. The talk is kept in the screen's memory alone: leaving the
   note drops it, the record of the talk is the note's own saved states.

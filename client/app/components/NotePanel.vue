@@ -6,6 +6,7 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import UDrawer from "@nuxt/ui/components/Drawer.vue";
 import HintTip from "bmo-ui/app/components/HintTip.vue";
+import SplitHandle from "bmo-ui/app/components/SplitHandle.vue";
 import { useNarrow } from "bmo-ui/app/domain/screen";
 
 /// Where the panel stops being a drawer and stands as a column of its own beside the note.
@@ -37,7 +38,8 @@ onMounted(() => {
 onBeforeUnmount(() => removeEventListener("keydown", onEscape));
 
 // The docked panel's width: dragged at its leading edge or stepped by the arrow keys, held between its
-// bounds, and kept in this browser for the next note. A browser that keeps nothing opens at the default.
+// bounds by the shared handle, and kept in this browser for the next note. A browser that keeps nothing
+// opens at the default.
 //
 // The panel is a column of its own beside the note and never lies over it. Its worn width is the kept
 // one clamped by the row it stands in: the note keeps a readable column wherever the row has room for
@@ -48,7 +50,6 @@ onBeforeUnmount(() => removeEventListener("keydown", onEscape));
 const WIDTH_MIN = 260;
 const WIDTH_MAX = 640;
 const WIDTH_DEFAULT = 320;
-const WIDTH_STEP = 16;
 const WIDTH_KEY = "bmo-note-panel-width";
 
 // The narrowest note column the screen gives a panel to: the editor's own room to read and write in,
@@ -61,7 +62,6 @@ const NOTE_MIN = 480;
 const PANEL_FLOOR = 200;
 
 const width = ref(WIDTH_DEFAULT);
-const dragging = ref(false);
 
 function clampWidth(value: number): number {
   return Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, Math.round(value)));
@@ -77,9 +77,7 @@ function keptWidth(): number {
   }
 }
 
-function setWidth(value: number): void {
-  width.value = clampWidth(value);
-
+function keepWidth(): void {
   try {
     localStorage.setItem(WIDTH_KEY, String(width.value));
   } catch {
@@ -87,39 +85,9 @@ function setWidth(value: number): void {
   }
 }
 
-// Leftward widens: the panel stands at the trailing edge, so its width grows as the edge moves left.
-function onDragStart(event: PointerEvent): void {
-  if (event.button !== 0) return;
-
-  event.preventDefault();
-
-  const handle = event.currentTarget as HTMLElement;
-  const startX = event.clientX;
-  const startWidth = width.value;
-
-  dragging.value = true;
-
-  try {
-    handle.setPointerCapture(event.pointerId);
-  } catch {
-    // A pointer the browser will not let us hold is still one we can follow while it is down.
-  }
-
-  const onMove = (moved: PointerEvent): void => {
-    width.value = clampWidth(startWidth + (startX - moved.clientX));
-  };
-
-  const onUp = (): void => {
-    dragging.value = false;
-    setWidth(width.value);
-    handle.removeEventListener("pointermove", onMove);
-    handle.removeEventListener("pointerup", onUp);
-    handle.removeEventListener("pointercancel", onUp);
-  };
-
-  handle.addEventListener("pointermove", onMove);
-  handle.addEventListener("pointerup", onUp);
-  handle.addEventListener("pointercancel", onUp);
+// The width is kept as a drag ends and after each arrow step.
+function onDragging(on: boolean): void {
+  if (!on) keepWidth();
 }
 
 defineExpose({ docked });
@@ -128,40 +96,35 @@ defineExpose({ docked });
 <template>
   <aside
     v-if="docked && open"
-    class="relative flex shrink-0 flex-col border-s border-default bg-default"
+    class="flex shrink-0 bg-default"
     :style="{ width: `${width}px`, minWidth: `${PANEL_FLOOR}px`, maxWidth: `calc(100% - ${NOTE_MIN}px)` }"
     :aria-label="props.title"
   >
-    <!-- The leading edge is the handle, as on the console's own side panel: dragging it sets the width,
-         the arrow keys step it, and the width is kept for the next note. The line inside lights the
-         panel's own border while a drag runs rather than standing a second line beside it. -->
-    <div
-      class="absolute inset-y-0 -start-1 z-10 w-2 cursor-col-resize focus-visible:bg-primary/40 focus-visible:outline-none"
-      role="separator"
-      aria-orientation="vertical"
-      :aria-label="props.widthLabel"
-      :aria-valuenow="width"
-      :aria-valuemin="WIDTH_MIN"
-      :aria-valuemax="WIDTH_MAX"
-      tabindex="0"
-      @pointerdown="onDragStart"
-      @keydown.left.prevent="setWidth(width + WIDTH_STEP)"
-      @keydown.right.prevent="setWidth(width - WIDTH_STEP)"
-    >
-      <div class="absolute inset-y-0 end-1/2 w-px transition-colors" :class="dragging ? 'bg-primary' : ''" />
-    </div>
+    <!-- The leading edge is the shared handle, the one line between the note and the panel: the panel
+         stands after it, so dragging it leftward or the left arrow widens the panel. -->
+    <SplitHandle
+      v-model:size="width"
+      :label="props.widthLabel"
+      :min="WIDTH_MIN"
+      :max="WIDTH_MAX"
+      sized="after"
+      @dragging="onDragging"
+      @nudge="keepWidth"
+    />
 
-    <!-- The head stands at the format bar's height, so the two bottom edges are one line across. -->
-    <div class="flex h-9 shrink-0 items-center gap-2 border-b border-default ps-4 pe-1 pointer-coarse:h-10">
-      <!-- The editor's stylesheets stretch a bare span over any utility class, so its place is set on it. -->
-      <span class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted" style="align-self: center">{{ props.title }}</span>
-      <HintTip :text="$t('note.action.close')" press>
-        <UButton size="sm" color="neutral" variant="ghost" square icon="i-material-symbols-close" :aria-label="$t('note.action.close')" @click="open = false" />
-      </HintTip>
-    </div>
+    <div class="flex min-w-0 flex-1 flex-col">
+      <!-- The head stands at the format bar's height, so the two bottom edges are one line across. -->
+      <div class="flex h-9 shrink-0 items-center gap-2 border-b border-default ps-4 pe-1 pointer-coarse:h-10">
+        <!-- The editor's stylesheets stretch a bare span over any utility class, so its place is set on it. -->
+        <span class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted" style="align-self: center">{{ props.title }}</span>
+        <HintTip :text="$t('note.action.close')" press>
+          <UButton size="sm" color="neutral" variant="ghost" square icon="i-material-symbols-close" :aria-label="$t('note.action.close')" @click="open = false" />
+        </HintTip>
+      </div>
 
-    <div class="flex min-h-0 flex-1 flex-col p-4">
-      <slot />
+      <div class="flex min-h-0 flex-1 flex-col p-4">
+        <slot />
+      </div>
     </div>
   </aside>
 

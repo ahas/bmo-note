@@ -10,15 +10,17 @@ import { AGENT_LINE, stoodUp } from "./stack";
 import type { Browser, Locator, Page } from "playwright-core";
 import type { Stack } from "./stack";
 
-// What a person does with the note editor (docs/design.md, 「The console surface」, 「Note links」, 「Comments」,
-// 「Agent」), in Korean, at a desktop's width by a pointer and at a phone's by a finger, read from what the browser
-// draws: a title and lines written past the scroll's foot with the caret kept in sight, saved and read back; a line
-// turned into a heading from the bar and a word made bold, each key standing pressed; the selection toolbar
-// standing whole inside the screen; a note link put in with `[[`, pressed to open the linked note, and the
-// backlink listed there; a comment laid on words, its field and its thread standing in the document under its line
-// and the lines closing back as it goes, answered, resolved and reopened in place, its tint following, and reached
-// again from its words and from the comments list; and the Agent over a line against the stand-in agency, its
-// result inserted below the line. A picture of each is kept.
+// What a person does with the note editor (docs/design.md, 「The console surface」, 「Note links」, 「Comments」, 「The talk
+// panel」, 「Agent」), in Korean, at a desktop's width by a pointer and at a phone's by a finger, read from what the
+// browser draws: a title and lines written past the scroll's foot with the caret kept in sight, saved and read back; a
+// line turned into a heading from the bar and a word made bold, each key standing pressed; the selection toolbar
+// standing whole inside the screen; a note link put in with `[[`, pressed to open the linked note, and the backlink
+// listed there; a comment laid on words, its field and its thread standing in the document under its line and the lines
+// closing back as it goes, answered, resolved and reopened in place, its tint following, and reached again from its
+// words and from the comments list; the talk panel parted from the note by the shared handle's one line in the border
+// colour, dragged by the pointer and stepped by the arrow keys at a desktop's width, and a drawer with no handle on a
+// phone; and the Agent over a line against the stand-in agency, its result inserted below the line. A picture of each
+// is kept.
 // Skipped where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
@@ -36,6 +38,11 @@ const WORDS = ko.note;
 // The note every link is laid to: the fixture's budget note, found by a run of its title.
 const TARGET = FIXTURE.notes[1]!;
 const TARGET_TERM = FIXTURE.words.search;
+
+// The docked talk panel's width as it opens, the arrow keys' step, and the key it is kept under.
+const PANEL_FIRST_PX = 320;
+const PANEL_STEP_PX = 16;
+const PANEL_WIDTH_KEY = "bmo-note-panel-width";
 
 const WIDTHS = [
   { name: "a desktop's width by a pointer", width: 1280, height: 800, touch: false },
@@ -367,6 +374,94 @@ describe.skipIf(!ready).each(WIDTHS)("the note editor at $name", (width) => {
       expect(second!.instruction).toBe("Add one more");
       await shot(page, width, "talk-second-round");
       await saved(page);
+      await page.context().close();
+    },
+    TEST_MS
+  );
+
+  test(
+    width.touch
+      ? "the talk panel rises as a drawer with no width handle"
+      : "the talk panel is parted from the note by the shared handle's one line, dragged and stepped to size it",
+    async () => {
+      const page = await noteOpened(width, `panel-${width.width}`, "Panel", ["A line beside the panel"]);
+      const handle = page.getByRole("separator", { name: WORDS.talk.width, exact: true });
+
+      await press(width, page.getByRole("button", { name: WORDS.action.talk, exact: true }));
+      await page.getByPlaceholder(WORDS.talk.placeholder).waitFor({ timeout: STANDING_MS });
+
+      if (width.touch) {
+        expect(await handle.count()).toBe(0);
+        expect(await page.locator("aside").count()).toBe(0);
+        await page.context().close();
+
+        return;
+      }
+
+      // Read from what the browser lays out: the handle's box and its drawn line, the panel's and the note
+      // column's edges, and the panel head's own line as the border colour.
+      const read = () =>
+        handle.evaluate((element) => {
+          const panel = element.parentElement!;
+          const note = panel.previousElementSibling!;
+          const head = element.nextElementSibling!.firstElementChild!;
+          const box = element.getBoundingClientRect();
+
+          return {
+            left: box.left,
+            width: box.width,
+            line: getComputedStyle(element, "::before").backgroundColor,
+            border: getComputedStyle(head).borderBottomColor,
+            panelLeft: panel.getBoundingClientRect().left,
+            panelWidth: panel.getBoundingClientRect().width,
+            panelBorder: getComputedStyle(panel).borderInlineStartWidth,
+            noteRight: note.getBoundingClientRect().right,
+            noteBorder: getComputedStyle(note).borderInlineEndWidth
+          };
+        });
+
+      const rest = await read();
+
+      expect(rest.width).toBe(1);
+      expect(rest.left).toBe(rest.panelLeft);
+      expect(rest.noteRight).toBe(rest.left);
+      expect([rest.panelBorder, rest.noteBorder]).toEqual(["0px", "0px"]);
+      expect(rest.line).toBe(rest.border);
+      expect(rest.panelWidth).toBe(PANEL_FIRST_PX);
+
+      // A drag follows the pointer leftward, the line taking the accent while it runs, and ends on release.
+      const box = (await handle.boundingBox())!;
+      const y = box.y + box.height / 2;
+
+      await page.mouse.move(box.x + 0.5, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 0.5 - 30, y, { steps: 3 });
+      await page.mouse.move(box.x + 0.5 - 60, y, { steps: 3 });
+
+      const dragged = await read();
+
+      expect(dragged.panelWidth).toBe(PANEL_FIRST_PX + 60);
+      expect(dragged.line).not.toBe(dragged.border);
+
+      await page.mouse.up();
+      await page.mouse.move(box.x + 0.5 - 120, y, { steps: 3 });
+
+      const released = await read();
+
+      expect(released.panelWidth).toBe(PANEL_FIRST_PX + 60);
+      expect(released.line).toBe(released.border);
+      expect(await page.evaluate((key) => globalThis.localStorage.getItem(key), PANEL_WIDTH_KEY)).toBe(String(PANEL_FIRST_PX + 60));
+
+      // A mouse press gives the handle no focus; the keyboard's does, and the left arrow widens the panel.
+      expect(await handle.evaluate((element) => element === globalThis.document.activeElement)).toBe(false);
+      await handle.focus();
+      await page.keyboard.press("ArrowLeft");
+      expect((await read()).panelWidth).toBe(PANEL_FIRST_PX + 60 + PANEL_STEP_PX);
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      expect((await read()).panelWidth).toBe(PANEL_FIRST_PX + 60 - PANEL_STEP_PX);
+      expect(await page.evaluate((key) => globalThis.localStorage.getItem(key), PANEL_WIDTH_KEY)).toBe(String(PANEL_FIRST_PX + 60 - PANEL_STEP_PX));
+      await shot(page, width, "talk-panel-width");
       await page.context().close();
     },
     TEST_MS
