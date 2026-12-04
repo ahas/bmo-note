@@ -12,7 +12,9 @@ import type { AddressInfo } from "node:net";
 // whose agent answers the talk and the Agent, and the bundle's dev host relaying to the service as the console
 // would. The service
 // and the host each run as the head of a process group of its own, so taking the stack down ends everything
-// either started; the scratch folder goes with it.
+// either started; the scratch folder goes with it. The service's hosted tool is called as the tool host calls it,
+// the same binary run once a call, under a session whose holder a stand-in receiver answers as the reader's own
+// supervisor on a turn of the reader's own words.
 
 const CLIENT = new URL("../../", import.meta.url).pathname;
 const REPOSITORY = new URL("../../../", import.meta.url).pathname;
@@ -21,6 +23,10 @@ const REPOSITORY = new URL("../../../", import.meta.url).pathname;
 // service's own.
 const SERVICE_TOKEN = "browser-test-service";
 const CONSOLE_TOKEN = "browser-test-console";
+
+// The session holder the tool is called under, which the stand-in receiver answers as acting for the reader.
+const TOOL_HOLDER = "reader-supervisor";
+const RECEIVER_TOKEN = "browser-test-receiver";
 
 // How long a process is given to answer once started, and how often it is asked meanwhile. The dev host builds
 // the editor's sources as its first page is asked for, which takes the longest.
@@ -31,12 +37,20 @@ const ASK_EVERY_MS = 250;
 // The most of a process's own output a failure quotes.
 const QUOTED_CHARS = 4_000;
 
-/** The stack standing: the dev host's address, what the stand-in agency's agent was asked, and the way to take
- * everything down. */
+/** The stack standing: the dev host's address, what the stand-in agency's agent was asked, a call of the hosted
+ * tool as the reader's supervisor, and the way to take everything down. */
 export interface Stack {
   host: string;
   asked: AgentAsked[];
+  tool(entry: string, args: Record<string, unknown>): Promise<ToolAnswer>;
   down(): Promise<void>;
+}
+
+/** What a call of the hosted tool answered: whether it refused, the lines a person reads, and its value. */
+export interface ToolAnswer {
+  isError: boolean;
+  text: string;
+  structured: Record<string, unknown>;
 }
 
 /** One turn the stand-in agency's agent was asked: the instructions its session opened on, the agent's session it
@@ -113,6 +127,37 @@ function standInAgency(asked: AgentAsked[]): ReturnType<typeof Bun.serve> {
       return Response.json({ code: "no-route", error: "none" }, { status: 404 });
     }
   });
+}
+
+/** The stand-in receiver (the receiver's `GET /acting-account`): the one holder acting for the reader, account 1,
+ * on a turn holding the reader's own words alone. */
+function standInReceiver(): ReturnType<typeof Bun.serve> {
+  return Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(request) {
+      const asked = new URL(request.url);
+
+      if (asked.pathname !== "/acting-account" || asked.searchParams.get("supervisor") !== TOOL_HOLDER) {
+        return Response.json({ code: "unknown-supervisor", error: "none" }, { status: 404 });
+      }
+
+      return Response.json({ supervisor: TOOL_HOLDER, account: 1, administrator: false, personalTurn: true });
+    }
+  });
+}
+
+/** One call of the hosted tool as the tool host hands it, the binary ending once it has answered. */
+async function toolCalled(binary: string, data: string, entry: string, args: Record<string, unknown>): Promise<ToolAnswer> {
+  const handed = { protocol: 1, kind: "call", entry: `bmo/${entry}`, arguments: args, session: { holderName: TOOL_HOLDER, variables: { BMO_DATA_DIR: data } } };
+  const call = Bun.spawn([binary, "tool"], { stdin: new TextEncoder().encode(JSON.stringify(handed)), stdout: "pipe", stderr: "pipe", timeout: SERVICE_ANSWERS_MS });
+  const said = await new Response(call.stdout).text();
+
+  await call.exited;
+
+  const answer = JSON.parse(said) as { isError: boolean; content: { text: string }[]; structuredContent?: Record<string, unknown> };
+
+  return { isError: answer.isError, text: answer.content[0]?.text ?? "", structured: answer.structuredContent ?? {} };
 }
 
 // A process of the stack, its output kept for a failure to quote.
@@ -226,6 +271,7 @@ export async function stoodUp(): Promise<Stack> {
   const running: Running[] = [];
   const asked: AgentAsked[] = [];
   let stopAgency = (): void => {};
+  let stopReceiver = (): void => {};
 
   mkdirSync(settings, { recursive: true });
   mkdirSync(join(data, "note"), { recursive: true });
@@ -233,6 +279,7 @@ export async function stoodUp(): Promise<Stack> {
   const down = async (): Promise<void> => {
     for (const one of [...running].reverse()) await ended(one);
     stopAgency();
+    stopReceiver();
     rmSync(scratch, { recursive: true, force: true });
   };
 
@@ -244,6 +291,17 @@ export async function stoodUp(): Promise<Stack> {
 
     stopAgency = () => void agency.stop(true);
     writeFileSync(agencyToken, "browser-test-agency\n");
+
+    // The hosted tool reads the deployment's settings under the data root and asks the stand-in receiver whom it
+    // acts for.
+    const receiver = standInReceiver();
+
+    stopReceiver = () => void receiver.stop(true);
+    mkdirSync(join(data, "env"), { recursive: true });
+    writeFileSync(
+      join(data, "env", "note.toml"),
+      ["[server]", `listen = "127.0.0.1:${servicePort}"`, `token = "${SERVICE_TOKEN}"`, "", "[receiver]", `address = "http://127.0.0.1:${receiver.port}"`, `token = "${RECEIVER_TOKEN}"`, ""].join("\n")
+    );
 
     const hostPort = await freePort();
     const service = `http://127.0.0.1:${servicePort}`;
@@ -274,7 +332,7 @@ export async function stoodUp(): Promise<Stack> {
     running.push(devHost);
     await answering(devHost, "the dev host", `${host}/note`, HOST_ANSWERS_MS);
 
-    return { host, asked, down };
+    return { host, asked, tool: (entry, args) => toolCalled(binary, data, entry, args), down };
   } catch (why) {
     await down();
     throw why;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { holdsChange, initialSaveState, nextSaveState, versionOf } from "../app/domain/save";
+import { holdsChange, initialSaveState, missedWhileSaving, nextSaveState, versionOf } from "../app/domain/save";
 
 import type { NoteMeta } from "../shared/types";
 
@@ -34,6 +34,18 @@ describe("the save machine", () => {
     expect(behind).toEqual({ kind: "queued", version: 3 });
     expect(nextSaveState(behind, { type: "followed", meta: held({ version: 5 }), unsent: true })).toEqual({ kind: "queued", version: 5 });
     expect(nextSaveState(initialSaveState(held()), { type: "followed", meta: held({ version: 5 }), unsent: false })).toEqual({ kind: "saved", version: 5 });
+  });
+
+  test("another writer's save heard while the screen's own is on its way is still to follow once that save answers", () => {
+    const saving = nextSaveState(nextSaveState(initialSaveState(held()), { type: "edited" }), { type: "flush" });
+    const heard = nextSaveState(nextSaveState(saving, { type: "heard", version: 5 }), { type: "heard", version: 4 });
+
+    expect(heard).toEqual({ kind: "saving", version: 3, heard: 5 });
+    expect(missedWhileSaving(heard, held({ version: 4 }))).toBe(true);
+    // The screen's own save heard back, or one at the version its save answered, leaves nothing to follow.
+    expect(missedWhileSaving(heard, held({ version: 5 }))).toBe(false);
+    expect(missedWhileSaving(saving, held({ version: 4 }))).toBe(false);
+    expect(nextSaveState(initialSaveState(held()), { type: "heard", version: 9 })).toEqual({ kind: "saved", version: 3 });
   });
 
   test("an answered save makes the screen clean at the answered version", () => {

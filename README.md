@@ -18,7 +18,7 @@ it says, its links, its icon, a copy of it (`beside.rs`) — and the images it h
 threads (`comments.rs`); a note shared by link and with members (`sharing.rs`); each account's folders and its
 notes' places among them (`folders.rs`); each reader's own bookmarks and record of what was opened (`own.rs`); the search (`search.rs`); the stream the writes publish (`events.rs`); the console
 face the service serves, its manifest read through bmo-ui's own reading on the vendored release (`console.rs`);
-the hosted tool's entries, called as the tool host calls them for two people over a stand-in receiver (`tool.rs`); and the unit's own repository checks (`repository.rs`). The console bundle's check is `bun run check` inside
+a change of part of a note against the version read (`changes.rs`), a reader named under the service token (`reader.rs`) and the people search (`people.rs`); the hosted tool's entries, called as the tool host calls them for two people over a stand-in receiver (`tool.rs`); and the unit's own repository checks (`repository.rs`). The console bundle's check is `bun run check` inside
 `client/`, which installs, typechecks, builds the bundle and runs its unit tests; its browser tests under
 `client/tests/browser/` run in the suite's browser lane.
 

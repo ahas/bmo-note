@@ -58,6 +58,10 @@ async fn a_reader_named_under_the_service_token_reaches_a_shared_note_with_the_s
   let (status, _) = answered(as_service_reader(&ran, "GET", "/notes/n?owner=1", STRANGER)).await;
   assert_eq!(status, StatusCode::NOT_FOUND);
 
+  // A reader named by an empty key is refused, never taken for the owner `owner` names.
+  let (status, _) = answered(as_service_reader(&ran, "DELETE", "/notes/n?owner=1", " ")).await;
+  assert_eq!(status, StatusCode::FORBIDDEN);
+
   // With no reader named, the service token acts for the account `owner` names, as it always has.
   let (status, note) = answered(ran.call("GET", "/notes/n?owner=1")).await;
   assert_eq!((status, note["access"].as_str()), (StatusCode::OK, Some("owner")));

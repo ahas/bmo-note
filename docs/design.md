@@ -51,7 +51,9 @@ search, links and comments, and shows the notes through a console bundle under i
   block, a divider, an image, a table, a list and each of its items. The editor gives a block one as it is
   written — a new block, a block split off another, a copy pasted or duplicated — and keeps it while the
   block's words change and while the block is moved, so the id names the block and not where it stands
-  or what it says. A block written before the ids were kept takes one the first time its note is edited.
+  or what it says. The hosted tool gives one to every block of a note it makes, so the note can be changed
+  in part from its first version. A block written before the ids were kept takes one the first time its
+  note is edited.
   A line bookmark is anchored to it (「Bookmarks」).
 - **A document the earlier editor wrote is converted once.** A note stored by the BlockSuite editor the
   unit used before is converted to this format by the unit's migration, run once at the deployment that
@@ -155,6 +157,8 @@ search, links and comments, and shows the notes through a console bundle under i
     changed, put in or took out written the reader's way, a block both changed standing as the reader wrote
     it, and the title likewise; the reader's words then go to the service on the version just read;
   - a save of the reader's that comes back `version-conflict` is laid together the same way and sent again;
+  - another writer's save heard while a save of the reader's is on its way is remembered, and followed once the
+    reader's save has answered where it stands past the version that save made;
   - where the two cannot be laid together — a top-level block holding no id yet — the note stands in conflict,
     a band above the document saying so with the key that reloads it.
   Another writer's change is no step of the reader's undo history: an undo takes back the reader's own changes
@@ -615,10 +619,12 @@ search, links and comments, and shows the notes through a console bundle under i
   comment laid on words, its field and then its thread standing in the document under the commented line and
   above the next, answered, resolved and reopened in place with its words' tint following, closed with the lines
   closing back, and opened again from its marked words and from the comments list; and the Agent over a chosen
-  line against the stand-in agency, its result shown under the passage and inserted below it; and another
-  writer's change of part of the note arriving in the open note without a reload, the bar saved and no band
-  standing, then, with words the reader has not sent yet, both standing in the note and read back after a
-  reload. It keeps a picture of each.
+  line against the stand-in agency, its result shown under the passage and inserted below it; a change of
+  part of the note made with the service's hosted tool, run as the tool host runs it under a stand-in
+  receiver, arriving in the open note without a reload, the bar saved and no band standing, then, with words
+  the reader has not sent yet, both standing in the note and read back after a reload; and a note the hosted
+  tool makes standing in the open navigator without a reload, inside the screen, opened from its row, and
+  opened by the page of the link the tool makes. It keeps a picture of each.
 
 ## Sharing on the screens
 

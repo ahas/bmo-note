@@ -11,8 +11,9 @@ export type SaveState =
   | { kind: "saved"; version: number }
   /** The document changed; a save will go when the debounce or a leave asks it. */
   | { kind: "queued"; version: number }
-  /** A save is out, named by the version it was made from. */
-  | { kind: "saving"; version: number }
+  /** A save is out, named by the version it was made from; `heard`, the newest version another writer's save was
+   * heard at meanwhile, which the screen follows once the save has answered. */
+  | { kind: "saving"; version: number; heard?: number }
   /** A save would not land; the document stands changed, waiting to go again. */
   | { kind: "offline"; version: number }
   /** The service holds a newer version than the save was made from. */
@@ -32,7 +33,9 @@ export type SaveEvent =
   /** A save came back behind another writer's: the change it carried is still to be sent. */
   | { type: "behind" }
   /** Another writer's save was taken into the open document, the reader's unsent words laid on it or none. */
-  | { type: "followed"; meta: NoteMeta; unsent: boolean };
+  | { type: "followed"; meta: NoteMeta; unsent: boolean }
+  /** Another writer's save was heard at `version`, while a save of the screen's may be on its way. */
+  | { type: "heard"; version: number };
 
 export function initialSaveState(meta: NoteMeta): SaveState {
   return { kind: "saved", version: meta.version };
@@ -78,7 +81,15 @@ export function nextSaveState(state: SaveState, event: SaveEvent): SaveState {
       return state.kind === "saving" ? { kind: "queued", version: state.version } : state;
     case "followed":
       return event.unsent ? { kind: "queued", version: event.meta.version } : { kind: "saved", version: event.meta.version };
+    case "heard":
+      return state.kind === "saving" ? { ...state, heard: Math.max(state.heard ?? 0, event.version) } : state;
   }
+}
+
+/** Whether a save heard while the screen's own was on its way stands past what that save answered, so the screen
+ * still has another writer's change to follow. */
+export function missedWhileSaving(state: SaveState, answered: NoteMeta): boolean {
+  return state.kind === "saving" && (state.heard ?? 0) > answered.version;
 }
 
 /** The version the screen would name on a save, where it knows one. */

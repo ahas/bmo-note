@@ -43,7 +43,8 @@ A page's cursor is the `after` it answered: where `more` is true, ask again with
 4. `bmo/note_move` files the person's own note in a folder, or in none; `bmo/note_restore` brings one back from
    the trash.
 5. A note shared with `read` takes no write at all; one shared with `edit` takes a change and nothing else.
-6. A change shows on the note's open screen at once, wherever it stands open.
+6. A change shows on the note's open screen at once, wherever it stands open. A block the person changed there
+   meanwhile keeps the person's words once they save, so read the note again before saying a change stands.
 
 ## Ending and sharing
 

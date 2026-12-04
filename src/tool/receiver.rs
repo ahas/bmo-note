@@ -15,8 +15,8 @@ use crate::settings::Settings;
 pub enum ReceiverError {
   /// The settings name no address or no token for it.
   Unconfigured(String),
-  /// It refused the supervisor: it knows no supervisor of that name, or agency registers that one under an
-  /// organisation unit or under no owner account at all.
+  /// It refused the call: the supervisor, where it knows none of that name or agency registers that one under an
+  /// organisation unit or under no owner account at all (`is_no_account`), or the tool's own call.
   Refused {
     status: u16,
     code: String,
@@ -24,6 +24,18 @@ pub enum ReceiverError {
   },
   /// Nothing answered at its address, or not in the shape its document states.
   Unreached(String),
+}
+
+/// The codes the receiver refuses a supervisor with when that supervisor has no account of its own to act as: it
+/// knows no supervisor of that name, files it under an organisation unit, or registers it with no owner account.
+const NO_ACCOUNT_CODES: [&str; 3] = ["unknown-supervisor", "units-supervisor", "no-owner-account"];
+
+impl ReceiverError {
+  /// Whether the receiver refused because the supervisor has no account of its own, rather than refusing the
+  /// tool's own call or failing.
+  pub fn is_no_account(&self) -> bool {
+    matches!(self, Self::Refused { code, .. } if NO_ACCOUNT_CODES.contains(&code.as_str()))
+  }
 }
 
 impl fmt::Display for ReceiverError {

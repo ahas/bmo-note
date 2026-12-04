@@ -161,6 +161,28 @@ async fn a_change_naming_what_the_note_does_not_hold_or_no_block_is_refused_whol
       StatusCode::UNPROCESSABLE_ENTITY,
       "bad-doc",
     ),
+    // A kind the note does not hold, an item outside its list, and a list holding what is no item of it: none
+    // could stand in the editor.
+    (
+      json!({ "op": "replace", "block": "a", "node": { "type": "widget" } }),
+      StatusCode::UNPROCESSABLE_ENTITY,
+      "bad-doc",
+    ),
+    (
+      json!({ "op": "insert", "after": "a", "nodes": [{ "type": "listItem", "content": [paragraph("", "x")] }] }),
+      StatusCode::UNPROCESSABLE_ENTITY,
+      "bad-doc",
+    ),
+    (
+      json!({ "op": "replace", "block": "a", "node": { "type": "bulletList", "content": [paragraph("", "x")] } }),
+      StatusCode::UNPROCESSABLE_ENTITY,
+      "bad-doc",
+    ),
+    (
+      json!({ "op": "insert", "before": "a", "after": "b", "nodes": [paragraph("", "x")] }),
+      StatusCode::UNPROCESSABLE_ENTITY,
+      "bad-doc",
+    ),
     (json!({ "op": "rename", "block": "a" }), StatusCode::BAD_REQUEST, "bad-request"),
   ];
   for (change, status, code) in refused {
@@ -182,6 +204,20 @@ async fn a_change_naming_what_the_note_does_not_hold_or_no_block_is_refused_whol
   // Nothing landed: the first change of each call was taken back with the refusal.
   let note = stored(&ran, OWNER, "/notes/n").await;
   assert_eq!((note["version"].as_i64(), blocks(&note).len()), (Some(1), 4));
+
+  // A list of its own items and a table stand where any block does.
+  let list =
+    json!({ "type": "bulletList", "content": [{ "type": "listItem", "content": [paragraph("", "One")] }] });
+  let table = json!({ "type": "table", "content": [{ "type": "tableRow", "content": [
+    { "type": "tableCell", "content": [paragraph("", "Cell")] },
+  ] }] });
+  let (status, answer) =
+    answered(ran.as_reader("POST", "/notes/n/changes", OWNER, "member").json(&json!({
+      "version": 1,
+      "changes": [{ "op": "insert", "after": "a", "nodes": [list, table] }],
+    })))
+    .await;
+  assert_eq!(status, StatusCode::OK, "{answer}");
 }
 
 #[tokio::test]

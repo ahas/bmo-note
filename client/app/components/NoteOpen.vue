@@ -33,7 +33,7 @@ import { SCREEN_KBDS } from "../domain/keys";
 import { candidateOf, linkCandidates, linkPath } from "../domain/links";
 import { laidTogether } from "../domain/follow";
 import { noteKeyOf } from "../domain/navigator";
-import { holdsChange, initialSaveState, nextSaveState, versionOf } from "../domain/save";
+import { holdsChange, initialSaveState, missedWhileSaving, nextSaveState, versionOf } from "../domain/save";
 
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { RouteLocationNormalized } from "vue-router";
@@ -286,7 +286,7 @@ function queueSave(): void {
 
 // Another writer's save of the open note — another window, a member, an agent's tool — is taken into it as it is
 // heard: a save of the screen's own is passed over by its version, and one heard while a save of the screen's is
-// on its way waits for that save's answer, which follows it where it came back behind.
+// on its way is remembered and followed once that save has answered, at once where it came back behind.
 watch(
   () => props.noteSaved,
   (event) => {
@@ -295,7 +295,12 @@ watch(
 
     if (event === null || held === null || props.trashed || version === undefined) return;
     if (event.data.noteId !== held.id || event.data.owner !== held.owner) return;
-    if (saveState.value.kind === "saving" || saveState.value.kind === "conflict") return;
+    if (saveState.value.kind === "saving") {
+      saveState.value = nextSaveState(saveState.value, { type: "heard", version });
+
+      return;
+    }
+    if (saveState.value.kind === "conflict") return;
     if (version <= (versionOf(saveState.value) ?? 0)) return;
 
     void followSave();
@@ -337,6 +342,7 @@ async function followOnce(): Promise<void> {
     return;
   }
 
+  if (saveState.value.kind === "saving") saveState.value = nextSaveState(saveState.value, { type: "heard", version: found.version });
   if (note.value !== held || saveState.value.kind === "saving" || saveState.value.kind === "conflict") return;
   if (found.version <= (versionOf(saveState.value) ?? 0)) return;
 
@@ -477,10 +483,13 @@ async function flush(): Promise<void> {
       doc: taken?.doc
     });
 
+    const missed = missedWhileSaving(saveState.value, meta);
+
     note.value = { ...held, ...meta, doc: held.doc };
     baseDoc = taken?.doc ?? baseDoc;
     saveState.value = nextSaveState(saveState.value, { type: "answered", meta });
     emit("saved", meta);
+    if (missed) void followSave();
   } catch (error) {
     if (error instanceof Refusal && error.status === 409 && error.note !== undefined) {
       // Another writer saved first: the change is laid on what they saved and sent again.

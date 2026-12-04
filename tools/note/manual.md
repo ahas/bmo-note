@@ -37,7 +37,8 @@ Notes:
 - A page's cursor is the `after` the page answered: where `more` is true, ask again with `after` set to it. A
   search's `after` is a count of what was already read.
 - `note_read` answers each block on a line of its own: its id in brackets, its kind, set in by its depth, and the
-  start of its words. The id is what a change of part of the note names it by; a block shown with `-` has none
+  start of its words. The id is what a change of part of the note names it by; every block of a note
+  `note_make` made has one from the start, and a block shown with `-`, written before ids were kept, has none
   until the note is next written.
 - `version` is the note's version as read. A change of the note is made against the version it was read at, so
   a note someone changed in the meantime is never overwritten: read it again.
@@ -60,7 +61,9 @@ Notes:
   forbidden`. A member holding `edit` changes the note and nothing else of it; moving, deleting, restoring and
   sharing are the owner's alone.
 - A change shows on the note's screen wherever the note stands open, without a reload; where the person there
-  has words not yet saved, the screen keeps them and lays the change beside them.
+  has words not yet saved, the screen keeps them and lays the change beside them. A block the person changed
+  or took out there in the meantime keeps what the person did: the change to that block is lost once the person
+  saves, so read the note again before saying a change still stands.
 - **Five entries end something or hand a note out:** `note_delete` (the trash, or with `purge` deleted for good,
   keeping nothing), `note_unshare`, `note_unlink`, `note_share` and `note_link`. The host marks the three that
   end something `destructive`. Each says, as this manual does:
@@ -74,7 +77,9 @@ An answer with `isError` true is a refusal whose text says why.
 
 | Refusal | Meaning | Step |
 |---|---|---|
+| `the session names no one holding it` | the session record names no holder | Report it; do not retry. |
 | `... has no account of its own to act as` | that supervisor stands for no person's account | Say so; do not retry. |
+| `the receiver could not be asked: ...` | the receiver is not set up, not reached, or refused the tool's own call | Report the sentence; do not retry. |
 | `... a turn whose words are not all its own person's` | more than one person's words stand in this turn | Ask the person to write where their own BMO answers them. |
 | `the receiver said nothing of whose words ...` | the turn cannot be judged | Report it; do not retry. |
 | `the note service answered 404 not-found` | no such note, or not one this person reaches | List or search again and take the `ref` it gives. |
@@ -84,5 +89,7 @@ An answer with `isError` true is a refusal whose text says why.
 | `the note service answered 422 trashed` or `not-trashed` | the note stands in the trash, or `purge` was asked of a live note | Restore it first, or put it in the trash first, as the person asked. |
 | `the note service answered 422 no-folder` | no folder of this person's has that id | Take the id `note_folders` answers. |
 | `the note service answered 503 no-directory` or `502 directory-failed` | the people directory is not reached | Report the sentence; ask for the account key another way. |
+| `the note service answered 422 bad-doc` or `Nothing was made: ...` | a block of a kind the note does not hold, or put where its kind cannot stand | Correct the block as the sentence says. |
+| `the note service could not be reached` | the note service does not answer | Report it; try again later. |
 | `the note service answered 400 ...` | an argument the route refuses | Correct it as the sentence says. |
 | a sentence starting `ERROR:` | the tool is not set up for this session | Report it; never read a token yourself. |

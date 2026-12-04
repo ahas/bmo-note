@@ -33,6 +33,19 @@ const BLOCK_TYPES: [&str; 12] = [
   "taskItem",
 ];
 
+/// The parts of a table, which stand only inside the kind before them: a row in a table, a cell in a row.
+const TABLE_PARTS: [&str; 3] = ["tableRow", "tableHeader", "tableCell"];
+
+/// The kinds that stand only inside one kind of parent, each with the parents it stands in; every other kind of a
+/// block stands anywhere but inside those parents, which hold their own kinds alone.
+const HELD_BY: [(&str, &[&str]); 5] = [
+  ("listItem", &["bulletList", "orderedList"]),
+  ("taskItem", &["taskList"]),
+  ("tableRow", &["table"]),
+  ("tableHeader", &["tableRow"]),
+  ("tableCell", &["tableRow"]),
+];
+
 /// The attribute a block's id stands in.
 const BLOCK_ATTR: &str = "block";
 
@@ -114,12 +127,14 @@ fn change_one(
     BlockChange::Replace { block, node } => {
       let mut node = given_block(node, fresh)?;
       set_block_id(&mut node, block);
-      let (siblings, at) = place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?;
+      let (siblings, at, parent) =
+        place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?;
+      fits(&node, &parent)?;
       siblings[at] = node;
       Ok(vec![block.clone()])
     }
     BlockChange::Remove { block } => {
-      let (siblings, at) = place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?;
+      let (siblings, at, _) = place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?;
       siblings.remove(at);
       Ok(Vec::new())
     }
@@ -130,11 +145,17 @@ fn change_one(
     } => {
       let nodes = nodes.iter().map(|node| given_block(node, fresh)).collect::<Result<Vec<_>, _>>()?;
       let ids = nodes.iter().filter_map(|node| attr(node, BLOCK_ATTR).map(str::to_owned)).collect();
-      let (siblings, at) = match (before, after) {
-        (Some(block), _) => place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?,
+      let (siblings, at, parent) = match (before, after) {
+        (Some(_), Some(_)) => {
+          return Err(ChangeRefusal::BadNode(
+            "An insert names at most one of before and after.".to_owned(),
+          ));
+        }
+        (Some(block), None) => place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?,
         (None, Some(block)) => {
-          let (siblings, at) = place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?;
-          (siblings, at + 1)
+          let (siblings, at, parent) =
+            place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?;
+          (siblings, at + 1, parent)
         }
         (None, None) => {
           let siblings = doc
@@ -142,9 +163,12 @@ fn change_one(
             .and_then(Value::as_array_mut)
             .ok_or_else(|| ChangeRefusal::BadNode("The stored document holds no blocks.".to_owned()))?;
           let end = siblings.len();
-          (siblings, end)
+          (siblings, end, "doc".to_owned())
         }
       };
+      for node in &nodes {
+        fits(node, &parent)?;
+      }
       siblings.splice(at..at, nodes);
       Ok(ids)
     }
@@ -162,9 +186,62 @@ fn given_block(node: &Value, fresh: &mut dyn FnMut() -> String) -> Result<Value,
       "A node of type {kind} is no block; a change brings blocks."
     )));
   }
+  known_throughout(node)?;
   let mut node = node.clone();
   refresh_ids(&mut node, fresh);
   Ok(node)
+}
+
+/// Why blocks a writer puts at the top of a new note could not stand there, by the same rule a change of part of
+/// a note is held to; none where they all can.
+pub fn unfit_blocks(nodes: &[Value]) -> Option<String> {
+  nodes
+    .iter()
+    .try_for_each(|node| {
+      if kind(node) == "doc" || kind(node) == "title" || INLINE.contains(&kind(node)) {
+        return Err(ChangeRefusal::BadNode(format!(
+          "A node of type {} is no block; a note is made of blocks.",
+          kind(node)
+        )));
+      }
+      known_throughout(node)?;
+      fits(node, "doc")
+    })
+    .err()
+    .map(|refusal| match refusal {
+      ChangeRefusal::BadNode(why) => why,
+      ChangeRefusal::NoBlock(id) => format!("No block {id} stands there."),
+    })
+}
+
+/// Refuses a node holding, at any depth, a kind the note's format does not hold.
+fn known_throughout(node: &Value) -> Result<(), ChangeRefusal> {
+  let kind = kind(node);
+  if !(BLOCK_TYPES.contains(&kind) || TABLE_PARTS.contains(&kind) || INLINE.contains(&kind)) {
+    return Err(ChangeRefusal::BadNode(format!(
+      "A node of type {kind:?} is none the note holds; a change brings the note's own kinds of block."
+    )));
+  }
+  children(node).iter().try_for_each(known_throughout)
+}
+
+/// Refuses a block put where its kind cannot stand: an item outside its list, a part of a table outside the kind
+/// it belongs in, or any other block inside a list or a table's frame, at the place it is put and inside it.
+fn fits(node: &Value, parent: &str) -> Result<(), ChangeRefusal> {
+  let kind = kind(node);
+  if INLINE.contains(&kind) {
+    return Ok(());
+  }
+  let stands = match HELD_BY.iter().find(|(held, _)| *held == kind) {
+    Some((_, parents)) => parents.contains(&parent),
+    None => !HELD_BY.iter().any(|(_, parents)| parents.contains(&parent)),
+  };
+  if !stands {
+    return Err(ChangeRefusal::BadNode(format!(
+      "A block of type {kind} cannot stand inside a {parent}."
+    )));
+  }
+  children(node).iter().try_for_each(|child| fits(child, kind))
 }
 
 fn refresh_ids(node: &mut Value, fresh: &mut dyn FnMut() -> String) {
@@ -191,19 +268,28 @@ fn set_block_id(node: &mut Value, id: &str) {
   }
 }
 
-/// The sibling list the block of `id` stands in, and its place there.
-fn place_of<'a>(node: &'a mut Value, id: &str) -> Option<(&'a mut Vec<Value>, usize)> {
+/// The sibling list the block of `id` stands in, its place there, and the kind of the node holding the list.
+fn place_of<'a>(node: &'a mut Value, id: &str) -> Option<(&'a mut Vec<Value>, usize, String)> {
+  let parent = kind(node).to_owned();
   let nodes = node.get_mut("content")?.as_array_mut()?;
   let here = nodes
     .iter()
     .position(|child| kind(child) != "text" && attr(child, BLOCK_ATTR) == Some(id));
   match here {
-    Some(at) => Some((nodes, at)),
+    Some(at) => Some((nodes, at, parent)),
     None => {
       let inside = nodes.iter().position(|child| block_of(child, id).is_some())?;
       place_of(&mut nodes[inside], id)
     }
   }
+}
+
+/// The document with every block of a kind that carries an id holding one, ids from `fresh` given where a block
+/// holds none or repeats one met before it.
+pub fn marked(doc: &Value, fresh: &mut dyn FnMut() -> String) -> Value {
+  let mut doc = doc.clone();
+  mark_blocks(&mut doc, &mut BTreeSet::new(), fresh);
+  doc
 }
 
 /// Gives every block of a kind that carries an id one, where it holds none or repeats one met before it.

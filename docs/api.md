@@ -18,7 +18,9 @@ convention `127.0.0.1:13129`), under `Authorization: Bearer <token>`, one of two
     notes, and on the routes of one note another account's note named with `owner`, reached as a member as
     far as the share opens it (「Sharing」); this is the road of a caller acting for a person, such as an
     agent's tool;
-  - naming no reader, it acts for the account its `owner` query names, with an owner's every right.
+  - carrying no `Owner-Key` header at all, it acts for the account its `owner` query names, with an owner's
+    every right. A header that is there but empty or does not read as text names no reader and is refused
+    403 `forbidden`, never taken as this second way.
 - The console credential (`[console] token`), with the reader's headers the console sets on every call
   it relays. The console face's guard holds such a call to the manifest's role and owner key
   (「Console」); the route then reads the account from the `Owner-Key`, and one longer than 200
@@ -130,12 +132,15 @@ the change on the document it stores.
   at most 200 block changes, applied in order, each an object whose `op` names it:
   - `replace`: `block`, the id of the block replaced, and `node`, the block that takes its place whole;
   - `insert`: `nodes`, a list of blocks put in as siblings, right `before` or right `after` the block either
-    names (at most one of the two), or at the end of the note where neither is given;
+    names, or at the end of the note where neither is given; an insert naming both is 422 `bad-doc`;
   - `remove`: `block`, the id of the block taken out with everything inside it.
   A call naming neither a title nor a change, more than 200 changes, an `op` of another name or a field an
   `op` does not take is 400 `bad-request`.
 - **What a node is.** A block of the document's own format: an object with a string `type` that is neither
-  `doc`, `title` nor a node of a line (`text`, `mention`, `hardBreak`); anything else is 422 `bad-doc`.
+  `doc`, `title` nor a node of a line (`text`, `mention`, `hardBreak`), holding at any depth only the kinds the
+  note holds (its blocks, a table's rows and cells, and the nodes of a line), and put where its kind stands: a
+  list item inside a list of its kind and nothing else there, a row inside a table and a cell inside a row and
+  nothing else there, and every other block anywhere else. Anything else is 422 `bad-doc`, naming the kind.
   A block id named anywhere in the tree is found there, a block inside a list or a table among them, and one
   the document does not hold where the change names it is 422 `no-block`.
 - **The ids.** A node given keeps no block id of its own: a replacing node takes the id of the block it
@@ -450,7 +455,9 @@ Every call acts for one person, and only one road decides who:
   address` under `[receiver] token`, `GET /acting-account?supervisor=<holder>`. The receiver answers that
   supervisor's own owner account and whether every word of the turn it is answering is that person's own.
 - The call is refused before the note service is called where the record names no holder, where the receiver
-  refuses the supervisor (it stands for no account of its own), where the turn holds anyone else's words, and
+  refuses the supervisor as standing for no account of its own (`unknown-supervisor`, `units-supervisor`,
+  `no-owner-account`), where the receiver is not reached or refuses the tool's own call (said as the receiver
+  not being asked, never as the person having no account), where the turn holds anyone else's words, and
   where the receiver says nothing of the turn: a turn is never taken as the person's own until it is said. No
   call falls back to the deployment's owner or administrator.
 - The note service is then called on its control port with the service token and the person's account in
@@ -471,7 +478,7 @@ it is, and what the caller reaches of it is the note's own sharing's to say. The
 | `note_search` | `GET /notes/search` | the notes found, each with its `ref`, and the count the next page is asked after |
 | `note_read` | `GET /notes/{noteId}?owner=` | the note's metadata and version, its blocks in the order they stand, each with its id, kind, depth and the words it holds itself, and its document |
 | `note_folders` | `GET /folders` | the person's own folders |
-| `note_make` | `POST /notes`, the document made of a title, plain lines and blocks of the note's format | the note made, with its `ref` |
+| `note_make` | `POST /notes`, the document made of a title, plain lines and blocks of the note's format, every block given its id, the blocks held first to the rule a change of part of a note is (「Changing part of a note」) | the note made, with its `ref` |
 | `note_change` | `POST /notes/{noteId}/changes?owner=` (「Changing part of a note」), the version read and the block changes as given | the note with its new version, the ids each change wrote; a `409 version-conflict` comes back as the refusal naming the version the note stands at, nothing written |
 | `note_move` | `PUT /notes/{noteId}/folder?owner=` | the note as it now stands |
 | `note_delete` | `DELETE /notes/{noteId}?owner=&purge=` | that the note went to the trash, or with `purge` was deleted for good |

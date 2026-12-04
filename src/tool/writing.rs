@@ -16,8 +16,8 @@ use serde_json::{Value, json};
 use super::reading::Listed;
 use super::showing::note_line;
 use super::{Answer, Calling, Entry, Schemas, note_of, route, schemas_of, written};
-use crate::doc::titled;
-use crate::model::note_reference;
+use crate::doc::{marked, titled, unfit_blocks};
+use crate::model::{fresh_id, note_reference};
 use crate::wire::{BlockChange, Link, Member, Note, NoteChanged, NoteMeta, Page, Permission, Person};
 
 /// The step a writer takes on a refusal of the version it read.
@@ -79,8 +79,17 @@ impl Entry for NoteMake {
         json!({ "type": "paragraph", "content": [{ "type": "text", "text": line }] })
       }
     });
-    let content: Vec<Value> = paragraphs.chain(ask.nodes.unwrap_or_default()).collect();
+    let nodes = ask.nodes.unwrap_or_default();
+    if let Some(why) = unfit_blocks(&nodes) {
+      return Err(format!("Nothing was made: {why}"));
+    }
+    let content: Vec<Value> = paragraphs.chain(nodes).collect();
     let doc = titled(&json!({ "type": "doc", "content": content }), ask.title.as_deref().unwrap_or(""));
+    // Every block written with its id, as the editor writes one, so the note is changed in part from its first
+    // version. The process's own number follows the moment and the count, so no id this call gives is one the
+    // service gives the note's blocks later, its own being the moment and the count alone.
+    let process = std::process::id();
+    let doc = marked(&doc, &mut || format!("{}{process:x}", fresh_id()));
     let body = json!({ "doc": doc, "folder": ask.folder });
     let made: NoteMeta = call.service()?.call(Method::POST, "/notes", &[], Some(&body)).await?;
     note_answer("Made the note.", made)

@@ -18,8 +18,10 @@ import type { Stack } from "./stack";
 // backlink listed there; a comment laid on words, its field and its thread standing in the document under its line
 // and the lines closing back as it goes, answered, resolved and reopened in place, its tint following, and reached
 // again from its words and from the comments list; and the Agent over a line against the stand-in agency, its
-// result inserted below the line; and another writer's change arriving in the open note without a reload, the
-// reader's unsent words standing beside it. A picture of each is kept.
+// result inserted below the line; a change the hosted tool makes arriving in the open note without a reload, as
+// another window's does, the reader's unsent words standing beside it; and a note the hosted tool makes standing
+// in the open screen's list without a reload, opened from it, and opened by the link the tool makes. A picture of
+// each is kept.
 // Skipped where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
@@ -407,31 +409,28 @@ describe.skipIf(!ready).each(WIDTHS)("the note editor at $name", (width) => {
   );
 
   test(
-    "another writer's change arrives in the open note without a reload, and words the reader has not sent yet stand beside it",
+    "a change the hosted tool makes arrives in the open note without a reload, and words the reader has not sent yet stand beside it",
     async () => {
       const id = `follow-${width.width}`;
       const page = await noteOpened(width, id, "Follow", ["The reader's first line", "The reader's second line"]);
       const lines = document(page).locator("p");
 
-      // Another writer — another window, a member, an agent's tool — puts a line at the note's end through the
-      // service's change of part of a note, from the version the service holds.
-      const change = (words: string): Promise<number> =>
-        page.evaluate(
-          async ({ id, words }) => {
-            const read = (await (await fetch(`/proxy/note/notes/${id}`)).json()) as { version: number };
-            const changed = await fetch(`/proxy/note/notes/${id}/changes`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ version: read.version, changes: [{ op: "insert", nodes: [{ type: "paragraph", content: [{ type: "text", text: words }] }] }] })
-            });
+      // The reader's supervisor puts a line at the note's end with the hosted tool, against the version the tool
+      // read: the same change of part of a note another window or a member makes.
+      const change = async (words: string): Promise<string> => {
+        const note = `1:${id}`;
+        const read = await stack!.tool("note_read", { note });
+        const changed = await stack!.tool("note_change", {
+          note,
+          version: read.structured.version,
+          changes: [{ op: "insert", nodes: [{ type: "paragraph", content: [{ type: "text", text: words }] }] }]
+        });
 
-            return changed.status;
-          },
-          { id, words }
-        );
+        return changed.isError ? changed.text : "changed";
+      };
 
       await saved(page);
-      expect(await change("A line another writer put in")).toBe(200);
+      expect(await change("A line another writer put in")).toBe("changed");
       await document(page).getByText("A line another writer put in", { exact: true }).waitFor({ timeout: STANDING_MS });
       await saved(page);
       expect(await page.getByRole("alert").count()).toBe(0);
@@ -440,7 +439,7 @@ describe.skipIf(!ready).each(WIDTHS)("the note editor at $name", (width) => {
       // The reader writes and, before the words are sent, another line lands from the other writer: both stand.
       await caretAtEnd(width, lines.first());
       await page.keyboard.type(", written now");
-      expect(await change("A second line from the other writer")).toBe(200);
+      expect(await change("A second line from the other writer")).toBe("changed");
       await document(page).getByText("A second line from the other writer", { exact: true }).waitFor({ timeout: STANDING_MS });
       await saved(page);
       expect(await lines.allTextContents()).toEqual([
@@ -461,6 +460,51 @@ describe.skipIf(!ready).each(WIDTHS)("the note editor at $name", (width) => {
         "A line another writer put in",
         "A second line from the other writer"
       ]);
+      await page.context().close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "a note the hosted tool makes stands in the open screen's list without a reload, opens from it, and opens by the link the tool makes",
+    async () => {
+      const title = `Made by the tool at ${width.width}`;
+      const page = await opened(width, "/note");
+
+      // The list stands open, in its drawer on a phone, before the tool makes the note.
+      await page.locator("[data-navigator-key], [data-navigator-list]").first().waitFor({ state: "attached", timeout: STANDING_MS });
+      if (width.touch) await press(width, page.locator("[data-navigator-key]").first());
+
+      const navigator = page.locator("[data-navigator]:visible");
+
+      await navigator.locator("[data-navigator-list] [data-mine]").waitFor({ timeout: STANDING_MS });
+
+      const made = await stack!.tool("note_make", { title, lines: ["A line the tool wrote"] });
+
+      expect(made.isError).toBe(false);
+
+      const id = String(made.structured.id);
+      // The list follows the save the tool made, as it follows another window's.
+      const row = navigator.locator(`[data-mine] [data-note$="/${id}"]`).first();
+
+      await row.waitFor({ timeout: STANDING_MS });
+      expect(await insideWindow(page, row)).toBe(true);
+      await shot(page, width, "tool-made");
+      await press(width, row.locator("a").first());
+      await page.waitForURL(new RegExp(`/note/${id}$`), { timeout: STANDING_MS });
+      await document(page).getByText("A line the tool wrote", { exact: true }).waitFor({ timeout: STANDING_MS });
+      await saved(page);
+
+      // The page the tool's link answers opens the note to whoever holds the console's address.
+      const link = await stack!.tool("note_link", { note: String(made.structured.ref) });
+
+      expect(link.isError).toBe(false);
+
+      const holder = await opened(width, String(link.structured.page));
+
+      await holder.locator("[data-note-editor]").getByText("A line the tool wrote", { exact: true }).waitFor({ timeout: STANDING_MS });
+      await shot(holder, width, "tool-link");
+      await holder.context().close();
       await page.context().close();
     },
     TEST_MS

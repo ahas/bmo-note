@@ -20,11 +20,12 @@ pub async fn decide(settings: &Settings, supervisor: &str) -> Result<Person, Str
   }
   let asked = |why: ReceiverError| format!("the receiver could not be asked: {why}");
   let receiver = Receiver::of(settings).map_err(asked)?;
-  let acting = receiver.acting_for(supervisor).await.map_err(|why| match why {
-    ReceiverError::Refused { .. } => {
+  let acting = receiver.acting_for(supervisor).await.map_err(|why| {
+    if why.is_no_account() {
       format!("{supervisor} has no account of its own to act as, so no note is reached for it: {why}")
+    } else {
+      asked(why)
     }
-    other => asked(other),
   })?;
   match acting.personal_turn {
     Some(true) => Ok(Person {

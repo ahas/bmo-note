@@ -136,7 +136,9 @@ pub(crate) fn credential(app: &App, headers: &HeaderMap) -> Answer<bool> {
 /// call naming a reader in `Owner-Key`, the named `owner` on any other service-token call.
 pub(crate) fn caller(app: &App, headers: &HeaderMap, owner: Option<String>) -> Answer<Caller> {
   let service = credential(app, headers)?;
-  if service && header_text(headers, OWNER_KEY_HEADER).is_none() {
+  // Only a call with no Owner-Key at all acts as the owner it names: one carrying a key that does not read is
+  // refused below, never taken as the owner's own.
+  if service && !headers.contains_key(OWNER_KEY_HEADER) {
     let owner = owner.map(|owner| owner.trim().to_owned()).filter(|owner| !owner.is_empty());
     let owner = owner.ok_or_else(ApiError::no_owner)?;
     if owner.chars().count() > KEY_MAX {
