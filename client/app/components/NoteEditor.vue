@@ -152,13 +152,33 @@ watch(
   }
 );
 
+// Whether the document is being written from another writer's save, which is no change of the reader's.
+let following = false;
+
 function onChanged(): void {
   const held = editor.value;
 
   if (held === null) return;
 
-  emit("change");
+  if (!following) emit("change");
+
   emit("title", snapshotOf(held).title);
+}
+
+/** Writes another writer's save into the open document where it differs, outside the undo history and with no
+ * change of the reader's told; answers whether anything changed. */
+function follow(next: DocNode): boolean {
+  const held = editor.value;
+
+  if (held === null) return false;
+
+  following = true;
+
+  try {
+    return writeDoc(held, next, false);
+  } finally {
+    following = false;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -582,6 +602,7 @@ defineExpose({
   apply,
   replace,
   rename,
+  follow,
   /** Lays thread `thread`'s comment mark over the range that was chosen. */
   markComment: (thread: string, range: { from: number; to: number }): boolean =>
     editor.value?.chain().setTextSelection(draftRange(range)).setMark("comment", { thread }).run() ?? false,

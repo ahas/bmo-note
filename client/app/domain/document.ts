@@ -31,8 +31,9 @@ export function changedRange(before: DocNode[], after: DocNode[]): { front: numb
 }
 
 /** Writes `next` into the open editor as one transaction, replacing only the top-level blocks that differ from
- * what it holds. Answers whether anything changed. */
-export function writeDoc(editor: Editor, next: DocNode): boolean {
+ * what it holds; a change another writer made is kept out of the undo history (`history` false), so an undo
+ * takes back the reader's own changes alone. Answers whether anything changed. */
+export function writeDoc(editor: Editor, next: DocNode, history = true): boolean {
   const { state } = editor;
   const before = (state.doc.toJSON() as DocNode).content ?? [];
   const after = next.content ?? [];
@@ -50,6 +51,8 @@ export function writeDoc(editor: Editor, next: DocNode): boolean {
 
   const nodes = after.slice(front, after.length - back).map((node) => state.schema.nodeFromJSON(node));
   const transaction = state.tr.replaceWith(from, to, nodes);
+
+  if (!history) transaction.setMeta("addToHistory", false);
 
   editor.view.dispatch(transaction);
 

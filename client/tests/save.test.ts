@@ -27,6 +27,15 @@ describe("the save machine", () => {
     expect(nextSaveState(saving, { type: "edited" })).toBe(saving);
   });
 
+  test("a save behind another writer's queues its change again, and following that save moves the version on", () => {
+    const saving = nextSaveState(nextSaveState(initialSaveState(held()), { type: "edited" }), { type: "flush" });
+    const behind = nextSaveState(saving, { type: "behind" });
+
+    expect(behind).toEqual({ kind: "queued", version: 3 });
+    expect(nextSaveState(behind, { type: "followed", meta: held({ version: 5 }), unsent: true })).toEqual({ kind: "queued", version: 5 });
+    expect(nextSaveState(initialSaveState(held()), { type: "followed", meta: held({ version: 5 }), unsent: false })).toEqual({ kind: "saved", version: 5 });
+  });
+
   test("an answered save makes the screen clean at the answered version", () => {
     const saving = nextSaveState(nextSaveState(initialSaveState(held()), { type: "edited" }), { type: "flush" });
     const answered = nextSaveState(saving, { type: "answered", meta: held({ version: 4 }) });

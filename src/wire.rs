@@ -170,6 +170,72 @@ pub struct NoteSave {
   pub restore: Option<bool>,
 }
 
+/// A change of some of a note's blocks (`docs/api.md`, 「Changing part of a note」): the version it was made
+/// from, which must be the stored one, and the title and the blocks it writes.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteChanges {
+  /// The version the writer read; any other than the stored one is refused.
+  pub version: i64,
+  /// The note's new title, written into its title node.
+  #[serde(default)]
+  pub title: Option<String>,
+  /// The block changes, applied in order.
+  #[serde(default)]
+  pub changes: Vec<BlockChange>,
+}
+
+/// One change of a note's blocks, each block named by its id.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
+pub enum BlockChange {
+  /// The block named replaced whole by `node`, which keeps the block's id.
+  Replace { block: String, node: Value },
+  /// `nodes` put in beside the block `before` or `after` names, as its siblings, or at the note's end where
+  /// neither is named.
+  Insert {
+    #[serde(default)]
+    before: Option<String>,
+    #[serde(default)]
+    after: Option<String>,
+    nodes: Vec<Value>,
+  },
+  /// The block named taken out, with everything inside it.
+  Remove { block: String },
+}
+
+/// A change of part of a note answered: the note as it now stands, and for each change in order the ids of
+/// the blocks it wrote.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteChanged {
+  pub note: NoteMeta,
+  pub blocks: Vec<Vec<String>>,
+}
+
+/// One person of the reader's directory, as the people search answers them (`docs/api.md`, 「People」).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Person {
+  /// The account key a note is shared with.
+  pub user: String,
+  pub name: String,
+  /// The organisation unit's name, empty where the directory answers none.
+  pub unit: String,
+  /// The title as one line, empty where the directory answers none.
+  pub title: String,
+}
+
+/// A search of the people directory.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeopleQuery {
+  #[serde(default)]
+  pub q: Option<String>,
+  #[serde(default)]
+  pub limit: Option<i64>,
+}
+
 /// The order a list stands in (`docs/api.md`, 「Notes」).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -398,6 +464,9 @@ pub struct EventsQuery {
 pub struct NoteEvent {
   pub note_id: String,
   pub owner: String,
+  /// The note's version, on `note.saved` alone.
+  #[serde(skip_serializing_if = "Option::is_none", default)]
+  pub version: Option<i64>,
 }
 
 /// The data a share's own events carry.

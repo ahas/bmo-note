@@ -6,13 +6,17 @@
 import { onBeforeUnmount, onMounted } from "vue";
 import { relayAddress } from "bmo-ui/app/domain/relay";
 
-export type NoteStreamEvent = { kind: string; data: { noteId: string; owner: string; thread?: string } };
+/** One event as the screen reads it: `version` stands on `note.saved`, the version the note was saved at. */
+export type NoteStreamEvent = { kind: string; data: { noteId: string; owner: string; thread?: string; version?: number } };
 
 // The kinds the screen reads, each `note.<event>`. They are put together from the event's name, since the
 // bundle build reads a dotted string the screen writes whole under the bundle's name as a key of its words.
 const STREAM_EVENTS = ["saved", "trashed", "restored", "purged", "shared", "unshared", "commented"] as const;
 
 export const STREAM_KINDS = STREAM_EVENTS.map((event) => `note.${event}` as const);
+
+/** The kind a save of a note's document, its icon or a copy is published under. */
+export const SAVED_KIND = `note.${"saved" satisfies (typeof STREAM_EVENTS)[number]}`;
 
 /** The kind a thread's change is published under. */
 export const COMMENTED_KIND = `note.${"commented" satisfies (typeof STREAM_EVENTS)[number]}`;

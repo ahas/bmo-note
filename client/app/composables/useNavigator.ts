@@ -10,7 +10,7 @@ import { computed, reactive, ref, shallowRef } from "vue";
 import { keyOfNote } from "../domain/api";
 import { emptyDoc } from "../domain/document";
 import { ancestorsOf, cursorOf, folderTree, keepPrefs, noteKeyOf, readPrefs, SECTION_PAGE, withOpen } from "../domain/navigator";
-import { COMMENTED_KIND, useNoteStream } from "../domain/stream";
+import { COMMENTED_KIND, SAVED_KIND, useNoteStream } from "../domain/stream";
 
 import type { NoteApi } from "../domain/api";
 import type { NavigatorPrefs, SectionName, SORTED_SECTIONS } from "../domain/navigator";
@@ -245,14 +245,22 @@ export function useNavigator(api: NoteApi, service: string) {
     }, 100);
   }
 
-  // A thread's change is the open note's comments panel's to read; every other event reads the board again.
+  // A thread's change is the open note's comments panel's to read, and a save the open note's to follow; every
+  // other event, and a save too, reads the board again.
   const commented = shallowRef<NoteStreamEvent | null>(null);
+  const saved = shallowRef<NoteStreamEvent | null>(null);
 
   useNoteStream(
     service,
     (event) => {
-      if (event.kind === COMMENTED_KIND) commented.value = event;
-      else refresh();
+      if (event.kind === COMMENTED_KIND) {
+        commented.value = event;
+        return;
+      }
+
+      if (event.kind === SAVED_KIND) saved.value = event;
+
+      refresh();
     },
     refresh
   );
@@ -408,7 +416,8 @@ export function useNavigator(api: NoteApi, service: string) {
     moveToTrash,
     restore,
     purge,
-    commented
+    commented,
+    saved
   };
 }
 

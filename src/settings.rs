@@ -27,6 +27,8 @@ pub struct Settings {
   pub store: Store,
   pub notes: Notes,
   pub agent: Agent,
+  pub accounts: Accounts,
+  pub receiver: Receiver,
 }
 
 /// The HTTP server.
@@ -79,6 +81,25 @@ pub struct Agent {
   /// The supervisor an administrator's ask is asked under, in place of his own BMO; empty, he is asked for as any
   /// other reader is. The account that answers for a named supervisor is the one agency files it under.
   pub supervisor: String,
+}
+
+/// The account service, whose people directory the people search reads (`docs/api.md`, 「People」).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Accounts {
+  /// Its base address; empty, the people search answers nothing.
+  pub address: String,
+  /// Its server token.
+  pub token: String,
+}
+
+/// The receiver, which the hosted tool asks whose words the turn it answers holds (`docs/api.md`, 「The hosted
+/// tool」).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Receiver {
+  /// Its base address; empty, the hosted tool refuses every call.
+  pub address: String,
+  /// Its service token.
+  pub token: String,
 }
 
 impl Settings {

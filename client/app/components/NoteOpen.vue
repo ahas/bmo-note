@@ -31,6 +31,7 @@ import { noteBlobSource } from "../domain/blobs";
 import { clockOf, sizeOf } from "../domain/count";
 import { SCREEN_KBDS } from "../domain/keys";
 import { candidateOf, linkCandidates, linkPath } from "../domain/links";
+import { laidTogether } from "../domain/follow";
 import { noteKeyOf } from "../domain/navigator";
 import { holdsChange, initialSaveState, nextSaveState, versionOf } from "../domain/save";
 
@@ -78,6 +79,8 @@ const props = defineProps<{
   readerKey: string | null;
   /** The latest `note.commented` event the screen heard. */
   commented: NoteStreamEvent | null;
+  /** The latest `note.saved` event the screen heard. */
+  noteSaved: NoteStreamEvent | null;
   /** Where a note's row leads, as an address the browser can open in a new tab. */
   hrefOf: (note: NoteMeta) => string;
 }>();
@@ -116,6 +119,12 @@ const reloading = ref(false);
 const iconBusy = ref(false);
 
 let debounce: ReturnType<typeof setTimeout> | null = null;
+// The document as the service last held it for this screen, read or saved: what another writer's save and the
+// reader's unsent words were both made from.
+let baseDoc: Note["doc"] | null = null;
+// The follow of another writer's save under way, and whether another save was heard while it ran.
+let following: Promise<void> | null = null;
+let followAgain = false;
 let unloadGuard: ((event: BeforeUnloadEvent) => void) | null = null;
 
 const changed = computed(() => holdsChange(saveState.value));
@@ -207,6 +216,7 @@ async function read(): Promise<void> {
     const found = await props.api.read(props.noteKey, { opened: !props.trashed, trashed: props.trashed });
 
     note.value = found;
+    baseDoc = found.doc;
     saveState.value = initialSaveState(found);
     liveTitle.value = found.title;
     holding.value = { words: 0 };
@@ -261,13 +271,95 @@ function onEdit(): void {
   saveState.value = nextSaveState(saveState.value, { type: "edited" });
   count();
   comments.placesChanged();
+  queueSave();
+}
 
+/** Sends what the editor holds a moment from now, the moment starting again with each change. */
+function queueSave(): void {
   if (debounce !== null) clearTimeout(debounce);
 
   debounce = setTimeout(() => {
     debounce = null;
     void flush();
   }, 800);
+}
+
+// Another writer's save of the open note — another window, a member, an agent's tool — is taken into it as it is
+// heard: a save of the screen's own is passed over by its version, and one heard while a save of the screen's is
+// on its way waits for that save's answer, which follows it where it came back behind.
+watch(
+  () => props.noteSaved,
+  (event) => {
+    const held = note.value;
+    const version = event?.data.version;
+
+    if (event === null || held === null || props.trashed || version === undefined) return;
+    if (event.data.noteId !== held.id || event.data.owner !== held.owner) return;
+    if (saveState.value.kind === "saving" || saveState.value.kind === "conflict") return;
+    if (version <= (versionOf(saveState.value) ?? 0)) return;
+
+    void followSave();
+  }
+);
+
+/** Takes the note as the service now holds it into the open document, one follow at a time. */
+function followSave(): Promise<void> {
+  if (following !== null) {
+    followAgain = true;
+
+    return following;
+  }
+
+  following = (async () => {
+    do {
+      followAgain = false;
+      await followOnce();
+    } while (followAgain);
+  })().finally(() => {
+    following = null;
+  });
+
+  return following;
+}
+
+/** Reads the note and writes it into the open document where it differs: whole where nothing is unsent, laid
+ * under the reader's unsent words block by block otherwise, which then go to the service at the version read.
+ * Where the two cannot be laid together, the note stands in conflict for the reader to reload, as before. */
+async function followOnce(): Promise<void> {
+  const held = note.value;
+  let found: Note;
+
+  if (held === null || baseDoc === null) return;
+
+  try {
+    found = await props.api.read(props.noteKey, { opened: false, trashed: false });
+  } catch {
+    return;
+  }
+
+  if (note.value !== held || saveState.value.kind === "saving" || saveState.value.kind === "conflict") return;
+  if (found.version <= (versionOf(saveState.value) ?? 0)) return;
+
+  const unsent = holdsChange(saveState.value);
+  const mine = unsent ? (snapshot()?.doc ?? null) : null;
+  const next = mine === null ? found.doc : laidTogether(baseDoc, mine, found.doc);
+
+  if (next === null) {
+    saveState.value = nextSaveState(saveState.value, { type: "conflict", note: found });
+
+    return;
+  }
+
+  editor.value?.follow(next);
+  baseDoc = found.doc;
+  note.value = { ...found, doc: held.doc };
+  saveState.value = nextSaveState(saveState.value, { type: "followed", meta: found, unsent });
+  emit("saved", found);
+  readTitle();
+  count();
+  comments.placesChanged();
+
+  if (unsent) queueSave();
 }
 
 /** The count of what the note holds, read from the document the editor holds. */
@@ -386,11 +478,14 @@ async function flush(): Promise<void> {
     });
 
     note.value = { ...held, ...meta, doc: held.doc };
+    baseDoc = taken?.doc ?? baseDoc;
     saveState.value = nextSaveState(saveState.value, { type: "answered", meta });
     emit("saved", meta);
   } catch (error) {
     if (error instanceof Refusal && error.status === 409 && error.note !== undefined) {
-      saveState.value = nextSaveState(saveState.value, { type: "conflict", note: error.note });
+      // Another writer saved first: the change is laid on what they saved and sent again.
+      saveState.value = nextSaveState(saveState.value, { type: "behind" });
+      void followSave();
     } else if (error instanceof Unreachable) {
       saveState.value = nextSaveState(saveState.value, { type: "unreachable" });
     } else {

@@ -13,8 +13,12 @@ The service listens on the loopback at the address `env/note.toml` names (`[serv
 convention `127.0.0.1:13129`), under `Authorization: Bearer <token>`, one of two:
 
 - The service token (`[server] token`), on every route but the console face's own (「Console」). A
-  service-token call names the account it acts for with an `owner` query (or path-side query of the
-  same name on the list).
+  service-token call acts for one account in one of two ways:
+  - naming a reader in `Owner-Key`, it acts for that reader exactly as a console call does: the reader's own
+    notes, and on the routes of one note another account's note named with `owner`, reached as a member as
+    far as the share opens it (「Sharing」); this is the road of a caller acting for a person, such as an
+    agent's tool;
+  - naming no reader, it acts for the account its `owner` query names, with an owner's every right.
 - The console credential (`[console] token`), with the reader's headers the console sets on every call
   it relays. The console face's guard holds such a call to the manifest's role and owner key
   (「Console」); the route then reads the account from the `Owner-Key`, and one longer than 200
@@ -44,6 +48,7 @@ Agent asks (「Agent」), is no part of its readiness: an ask answers for itself
 | POST | `/notes` | Makes a note: `id?`, `doc`, `folder?` — 201, or 200 with the note as it stands where the id is already held (idempotent by id; the stored document unchanged) |
 | GET | `/notes/{noteId}?owner=&opened=&deleted=` | One note with its document; `opened=true` records that the caller opened it (「What was opened」); `deleted=true` answers the caller's own note where it rests in the trash |
 | PATCH | `/notes/{noteId}?owner=` | Saves: `version` (required), `doc?`, `restore?` — 200, or 409 `version-conflict` answering the current metadata |
+| POST | `/notes/{noteId}/changes?owner=` | Changes some of its blocks or its title on the stored document: `version` (required), `title?`, `changes` — 200 `{note, blocks}`, or 409 `version-conflict` answering the current metadata (「Changing part of a note」) |
 | DELETE | `/notes/{noteId}?purge=` | Moves the note to the trash, or, with `purge=true`, deletes it for good where it stands trashed, with everything kept beside it (`docs/design.md`, 「Storage」) — 204 |
 | PUT | `/notes/{noteId}/icon?owner=` | Sets the note's icon: `icon` (empty clears it) — 200 the metadata. The version and `changedAt` stay as they stand |
 | PUT | `/notes/{noteId}/folder` | Moves the caller's own note, live or trashed, into a folder: `folder` (a folder id, or null for none) — 200 the metadata. The version and `changedAt` stay as they stand |
@@ -111,8 +116,42 @@ A backlink row is the linking note's metadata, as the caller holds it; a note li
 the caller does not read, and the note itself are never answered. The route needs the note live and read
 by the caller.
 
-A service-token call on these routes answers for the `owner` it names; one naming none is 422
-`no-owner`.
+A service-token call on these routes answers for the reader its `Owner-Key` names, else for the `owner` it
+names; one naming neither is 422 `no-owner` (「The control port」).
+
+### Changing part of a note
+
+A writer that holds no editor, such as an agent's tool, changes a note without sending its whole document:
+it names the blocks it changes by their block ids (`docs/design.md`, 「What a note is」), and the service lays
+the change on the document it stores.
+
+- **The body.** `version` is the version the writer read, a whole number from 1; `title`, where given, is
+  written into the title node (one line of at most 300 characters, its ends trimmed); `changes` is a list of
+  at most 200 block changes, applied in order, each an object whose `op` names it:
+  - `replace`: `block`, the id of the block replaced, and `node`, the block that takes its place whole;
+  - `insert`: `nodes`, a list of blocks put in as siblings, right `before` or right `after` the block either
+    names (at most one of the two), or at the end of the note where neither is given;
+  - `remove`: `block`, the id of the block taken out with everything inside it.
+  A call naming neither a title nor a change, more than 200 changes, an `op` of another name or a field an
+  `op` does not take is 400 `bad-request`.
+- **What a node is.** A block of the document's own format: an object with a string `type` that is neither
+  `doc`, `title` nor a node of a line (`text`, `mention`, `hardBreak`); anything else is 422 `bad-doc`.
+  A block id named anywhere in the tree is found there, a block inside a list or a table among them, and one
+  the document does not hold where the change names it is 422 `no-block`.
+- **The ids.** A node given keeps no block id of its own: a replacing node takes the id of the block it
+  replaces, and every other block it brings, nested ones included, takes a fresh id from the service; a block
+  of the stored document still holding none, or repeating one met earlier in the document, is given one too,
+  as the editor gives it.
+- **From the version read, and from no other.** A `version` that is not the stored one, below it or above it,
+  is 409 `version-conflict` answering the current metadata, and nothing is written: a change never lands on
+  words its writer did not read. The change is written as a save is, the version held up by one, the title,
+  text and links derived again, and the stored document capped as a save's (413 `too-large`).
+- **Whole or not at all.** A call whose changes do not all apply writes nothing.
+- **Who changes.** As a save: the owner, or a member holding `edit` (403 `forbidden` for `read`); a note in
+  the trash is 422 `trashed`.
+- **The answer** is `note`, the note's metadata as it now stands, and `blocks`, for each change in order the
+  ids of the blocks it wrote: the replaced block's id, the inserted blocks' fresh ids, and none for a removal.
+- It publishes `note.saved` with the version it made.
 
 ### Comments
 
@@ -241,6 +280,23 @@ A service-token call on these routes answers for the `owner` it names; one namin
 A read with `opened=true` records, for the caller's account, the moment it opened the note; the store
 keeps each account's latest 100 and lets older ones go. `limit` is 1 to 50, 20 where none is given. As
 the bookmarks, the list answers only what the caller reads live at the moment of the read.
+
+### People
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/people?q=&limit=` | The people of the reader's directory whose name, unit, title or duty holds `q` — `{items, more}`, `more` always false |
+
+- **Whose directory.** The account service's people directory (bmo-web's `docs/accounts.md`, 「The people
+  directory」), searched for the caller's account: the people of the reader's own company. The account service
+  judges the reader by its own key, so the route answers nobody the reader's directory does not hold.
+- **The search.** `q` is 1 to 200 characters, its ends trimmed; `limit` is 1 to 50, 20 where none is given;
+  anything else is 400 `bad-request`.
+- **A person** is `user`, the account key a share names (「Sharing」), `name`, `unit`, the name of their
+  organisation unit, and `title`, their title as one line, the last two empty where the directory answers
+  none. A person the directory answers no key for is left out.
+- **Refusals.** 503 `no-directory` where the settings name no account service (「Settings」); 502
+  `directory-failed` where it could not be reached, refused the search or answered what does not read.
 
 ### Search
 
@@ -409,7 +465,9 @@ are the console's people directory, which the bundle reads in the browser, so th
 unit for them.
 
 The screens' routes are the notes, their blobs, their icon, their folder, their backlinks, their threads, the
-Agent, the folders, the bookmarks, what was opened, the search, their sharing, the share reads and the event stream. Where the credential is empty, or
+Agent, the folders, the bookmarks, what was opened, the search, their sharing, the share reads and the event stream;
+the change of part of a note and the people search stand beside them under the same guard, for a caller with no
+editor and no directory of its own. Where the credential is empty, or
 the folder cannot be served, no face stands, the reason is written to the service's log, and the
 console's routes answer 404 `no-route`; the service's own routes are answered as ever.
 
@@ -422,7 +480,8 @@ which the console's routes refuse. A deployment's console probe runs it (bmo-tes
 
 `GET /events` is a server-sent stream in the platform's shape (`after` or `Last-Event-ID`, `kinds`;
 the same events as a page to `Accept: application/json`, with `after` and `limit`): `note.saved`,
-`note.trashed`, `note.restored` and `note.purged`, each carrying `noteId` and `owner`; `note.shared` and
+`note.trashed`, `note.restored` and `note.purged`, each carrying `noteId` and `owner`, and `note.saved`
+`version` too, the version the note stands at after the save, its icon set or its copy made; `note.shared` and
 `note.unshared`, carrying `noteId`, `owner` and `member`, the shared one `permission` too;
 `note.commented`, carrying `noteId`, `owner` and `thread`; `note.filed`, carrying `noteId`, `owner` and
 `folder` (null for none); `folder.changed`, carrying `owner` and `folderId`; and `bookmark.changed`,
@@ -435,9 +494,10 @@ milliseconds times 1000; a resume from before them is 410 `gone`.
 
 ## Calls the note service makes
 
-The unit holds its own truth in its own store; the console reaches it, and it reaches one peer, agency, for the
+The unit holds its own truth in its own store; the console reaches it, and it reaches two peers: agency, for the
 Agent's asks alone (「Agent」), on its control port at `[agent] address` with the token the file `[agent]
-token_file` holds:
+token_file` holds; and the account service, for the people search alone (「People」), at `[accounts] address`
+under `[accounts] token`, with the reader's key in `Owner-Key`:
 
 | Unit | Route | Why |
 |---|---|---|
@@ -445,6 +505,7 @@ token_file` holds:
 | agency | `GET /role-agents?role=`, `POST /role-agents` | the account's agent of the role, given one where it holds none |
 | agency | `POST /slot-requests`, `PATCH /slot-requests/{token}`, `DELETE /slot-requests?owner=` | the ask's slot, waited for and given back |
 | agency | `POST /sessions`, `POST /sessions/{sessionId}/turns` | the ask's session on the slot, continuing a talk's session where one is kept, and its one turn |
+| the account service | `GET /users/search?q=&limit=` | the people of the reader's directory a search finds |
 
 ## Codes
 
@@ -463,16 +524,19 @@ Beside the common codes of bmo-chat's `docs/conventions.md` (`bad-request`, `una
 | Code | When |
 |---|---|
 | `too-large` | a document or an image past the stored byte cap (413) |
-| `version-conflict` | a save made from behind the stored version (409, answering the current metadata) |
-| `no-owner` | a service-token call naming no account (422) |
+| `version-conflict` | a save made from behind the stored version, or a change of part of a note made from any version but the stored one (409, answering the current metadata) |
+| `no-owner` | a service-token call naming no account, neither a reader nor an owner (422) |
 | `bad-doc` | a `doc` that is not a TipTap document (422) |
 | `trashed` | a write on a note standing in the trash (422) |
 | `not-trashed` | a purge of a note that does not stand in the trash (422) |
 | `no-folder` | a folder named for a note or a folder that is not one of the caller's (422) |
 | `folder-cycle` | a folder moved under itself or under a folder it holds (422) |
 | `too-deep` | a folder that would stand past the eighth level (422) |
+| `no-block` | a change of part of a note naming a block the note does not hold (422) |
 | `unanswered` | an Agent ask agency refused, could not answer, or whose agent said nothing it could read (502) |
 | `no-agent` | an Agent ask where no agency is named or its token cannot be read (503) |
+| `directory-failed` | a people search the account service could not answer (502) |
+| `no-directory` | a people search where no account service is named (503) |
 
 ## Settings
 
@@ -496,3 +560,7 @@ deployment's root, where `settings.local.toml` links to the data root's `env/not
 | `agent` | `token_file` | the file holding agency's token (`agency.token` where none is set); a relative one is read under the data root's `env/` folder |
 | `agent` | `role` | the role whose agents answer, `note-assistant` where none is set |
 | `agent` | `supervisor` | the supervisor a platform administrator's ask is asked under, whose own registration in agency says which account answers it; empty where none is set, and such an ask then goes under the administrator's own BMO as any reader's does |
+| `accounts` | `address` | the account service's base address, whose people directory the people search reads; empty, it answers `no-directory` |
+| `accounts` | `token` | the account service's server token |
+| `receiver` | `address` | the receiver's base address, read by the service's hosted tool, which asks it whose words the turn a call answers holds; the service itself calls it for nothing |
+| `receiver` | `token` | the receiver's service token |

@@ -1,8 +1,9 @@
 //! A note's document as the service reads it (`docs/design.md`, 「What a note is」): the ProseMirror JSON of
-//! one TipTap document, a `doc` node holding a `title` node and the note's blocks. The client alone writes
-//! it; the service checks its shape, and derives from it the note's title, its plain text for search, the
-//! notes it links and the comment threads its marks anchor. Two writes of its own are the service's: a
-//! copy's title written into its title node, and the comment marks taken off.
+//! one TipTap document, a `doc` node holding a `title` node and the note's blocks. A writer sends it whole, or
+//! names the blocks it changes by their ids; the service checks its shape, and derives from it the note's
+//! title, its plain text for search, the notes it links and the comment threads its marks anchor. The
+//! service's own writes are a copy's title written into its title node, the comment marks taken off, and a
+//! change of blocks laid on the stored document.
 
 use std::collections::BTreeSet;
 
@@ -10,9 +11,183 @@ use serde_json::{Map, Value};
 
 use crate::error::ApiError;
 use crate::model::{KEY_MAX, TITLE_MAX, valid_id};
+use crate::wire::BlockChange;
 
 /// The node types that stand inside a line of words; every other node is a block.
 const INLINE: [&str; 3] = ["text", "mention", "hardBreak"];
+
+/// The kinds of block that carry an id in their `block` attribute, as the editor gives them: every block a line
+/// of the note stands for, and the lists around them.
+const BLOCK_TYPES: [&str; 12] = [
+  "paragraph",
+  "heading",
+  "blockquote",
+  "codeBlock",
+  "horizontalRule",
+  "image",
+  "table",
+  "bulletList",
+  "orderedList",
+  "taskList",
+  "listItem",
+  "taskItem",
+];
+
+/// The attribute a block's id stands in.
+const BLOCK_ATTR: &str = "block";
+
+/// Why a change of blocks does not land.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChangeRefusal {
+  /// No block of this id stands where the change names it.
+  NoBlock(String),
+  /// A node given is no block of a document: the sentence says which and why.
+  BadNode(String),
+}
+
+/// The document with `changes` laid on it in order and its title node holding `title` where one is given,
+/// beside the ids of the blocks each change wrote. A node given keeps no id of its own: a replacing node takes
+/// the id of the block it replaces, and every other block it holds or an insert brings takes a fresh one from
+/// `fresh`, as does any block of the document still holding none or repeating an earlier one.
+pub fn changed(
+  doc: &Value,
+  title: Option<&str>,
+  changes: &[BlockChange],
+  fresh: &mut dyn FnMut() -> String,
+) -> Result<(Value, Vec<Vec<String>>), ChangeRefusal> {
+  let mut doc = match title {
+    Some(title) => titled(doc, title),
+    None => doc.clone(),
+  };
+  let mut written = Vec::with_capacity(changes.len());
+  for change in changes {
+    written.push(change_one(&mut doc, change, fresh)?);
+  }
+  mark_blocks(&mut doc, &mut BTreeSet::new(), fresh);
+  Ok((doc, written))
+}
+
+fn change_one(
+  doc: &mut Value,
+  change: &BlockChange,
+  fresh: &mut dyn FnMut() -> String,
+) -> Result<Vec<String>, ChangeRefusal> {
+  match change {
+    BlockChange::Replace { block, node } => {
+      let mut node = given_block(node, fresh)?;
+      set_block_id(&mut node, block);
+      let (siblings, at) = place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?;
+      siblings[at] = node;
+      Ok(vec![block.clone()])
+    }
+    BlockChange::Remove { block } => {
+      let (siblings, at) = place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?;
+      siblings.remove(at);
+      Ok(Vec::new())
+    }
+    BlockChange::Insert {
+      before,
+      after,
+      nodes,
+    } => {
+      let nodes = nodes.iter().map(|node| given_block(node, fresh)).collect::<Result<Vec<_>, _>>()?;
+      let ids = nodes.iter().filter_map(|node| attr(node, BLOCK_ATTR).map(str::to_owned)).collect();
+      let (siblings, at) = match (before, after) {
+        (Some(block), _) => place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?,
+        (None, Some(block)) => {
+          let (siblings, at) = place_of(doc, block).ok_or_else(|| ChangeRefusal::NoBlock(block.clone()))?;
+          (siblings, at + 1)
+        }
+        (None, None) => {
+          let siblings = doc
+            .get_mut("content")
+            .and_then(Value::as_array_mut)
+            .ok_or_else(|| ChangeRefusal::BadNode("The stored document holds no blocks.".to_owned()))?;
+          let end = siblings.len();
+          (siblings, end)
+        }
+      };
+      siblings.splice(at..at, nodes);
+      Ok(ids)
+    }
+  }
+}
+
+/// A node a change brings, checked to be a block and given fresh ids throughout, its own included where it is
+/// of a kind that carries one.
+fn given_block(node: &Value, fresh: &mut dyn FnMut() -> String) -> Result<Value, ChangeRefusal> {
+  let kind = node.get("type").and_then(Value::as_str).ok_or_else(|| {
+    ChangeRefusal::BadNode("A node given is not an object with a string type.".to_owned())
+  })?;
+  if kind == "doc" || kind == "title" || INLINE.contains(&kind) {
+    return Err(ChangeRefusal::BadNode(format!(
+      "A node of type {kind} is no block; a change brings blocks."
+    )));
+  }
+  let mut node = node.clone();
+  refresh_ids(&mut node, fresh);
+  Ok(node)
+}
+
+fn refresh_ids(node: &mut Value, fresh: &mut dyn FnMut() -> String) {
+  if BLOCK_TYPES.contains(&kind(node)) {
+    set_block_id(node, &fresh());
+  }
+  if let Some(nodes) = node.get_mut("content").and_then(Value::as_array_mut) {
+    for child in nodes {
+      refresh_ids(child, fresh);
+    }
+  }
+}
+
+fn set_block_id(node: &mut Value, id: &str) {
+  let Some(object) = node.as_object_mut() else {
+    return;
+  };
+  let attrs = object.entry("attrs").or_insert_with(|| Value::Object(Map::new()));
+  if !attrs.is_object() {
+    *attrs = Value::Object(Map::new());
+  }
+  if let Some(attrs) = attrs.as_object_mut() {
+    attrs.insert(BLOCK_ATTR.to_owned(), Value::String(id.to_owned()));
+  }
+}
+
+/// The sibling list the block of `id` stands in, and its place there.
+fn place_of<'a>(node: &'a mut Value, id: &str) -> Option<(&'a mut Vec<Value>, usize)> {
+  let nodes = node.get_mut("content")?.as_array_mut()?;
+  let here = nodes
+    .iter()
+    .position(|child| kind(child) != "text" && attr(child, BLOCK_ATTR) == Some(id));
+  match here {
+    Some(at) => Some((nodes, at)),
+    None => {
+      let inside = nodes.iter().position(|child| block_of(child, id).is_some())?;
+      place_of(&mut nodes[inside], id)
+    }
+  }
+}
+
+/// Gives every block of a kind that carries an id one, where it holds none or repeats one met before it.
+fn mark_blocks(node: &mut Value, seen: &mut BTreeSet<String>, fresh: &mut dyn FnMut() -> String) {
+  if BLOCK_TYPES.contains(&kind(node)) {
+    match attr(node, BLOCK_ATTR).filter(|id| !id.is_empty()) {
+      Some(id) if !seen.contains(id) => {
+        seen.insert(id.to_owned());
+      }
+      _ => {
+        let id = fresh();
+        set_block_id(node, &id);
+        seen.insert(id);
+      }
+    }
+  }
+  if let Some(nodes) = node.get_mut("content").and_then(Value::as_array_mut) {
+    for child in nodes {
+      mark_blocks(child, seen, fresh);
+    }
+  }
+}
 
 /// What a document says, as the service keeps it beside the document.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

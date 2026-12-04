@@ -18,7 +18,8 @@ import type { Stack } from "./stack";
 // backlink listed there; a comment laid on words, its field and its thread standing in the document under its line
 // and the lines closing back as it goes, answered, resolved and reopened in place, its tint following, and reached
 // again from its words and from the comments list; and the Agent over a line against the stand-in agency, its
-// result inserted below the line. A picture of each is kept.
+// result inserted below the line; and another writer's change arriving in the open note without a reload, the
+// reader's unsent words standing beside it. A picture of each is kept.
 // Skipped where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
@@ -400,6 +401,66 @@ describe.skipIf(!ready).each(WIDTHS)("the note editor at $name", (width) => {
 
       expect(texts.indexOf(AGENT_LINE)).toBe(texts.indexOf("A line for the agent") + 1);
       await saved(page);
+      await page.context().close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "another writer's change arrives in the open note without a reload, and words the reader has not sent yet stand beside it",
+    async () => {
+      const id = `follow-${width.width}`;
+      const page = await noteOpened(width, id, "Follow", ["The reader's first line", "The reader's second line"]);
+      const lines = document(page).locator("p");
+
+      // Another writer — another window, a member, an agent's tool — puts a line at the note's end through the
+      // service's change of part of a note, from the version the service holds.
+      const change = (words: string): Promise<number> =>
+        page.evaluate(
+          async ({ id, words }) => {
+            const read = (await (await fetch(`/proxy/note/notes/${id}`)).json()) as { version: number };
+            const changed = await fetch(`/proxy/note/notes/${id}/changes`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ version: read.version, changes: [{ op: "insert", nodes: [{ type: "paragraph", content: [{ type: "text", text: words }] }] }] })
+            });
+
+            return changed.status;
+          },
+          { id, words }
+        );
+
+      await saved(page);
+      expect(await change("A line another writer put in")).toBe(200);
+      await document(page).getByText("A line another writer put in", { exact: true }).waitFor({ timeout: STANDING_MS });
+      await saved(page);
+      expect(await page.getByRole("alert").count()).toBe(0);
+      await shot(page, width, "followed");
+
+      // The reader writes and, before the words are sent, another line lands from the other writer: both stand.
+      await caretAtEnd(width, lines.first());
+      await page.keyboard.type(", written now");
+      expect(await change("A second line from the other writer")).toBe(200);
+      await document(page).getByText("A second line from the other writer", { exact: true }).waitFor({ timeout: STANDING_MS });
+      await saved(page);
+      expect(await lines.allTextContents()).toEqual([
+        "The reader's first line, written now",
+        "The reader's second line",
+        "A line another writer put in",
+        "A second line from the other writer"
+      ]);
+      expect(await page.getByRole("alert").count()).toBe(0);
+      await shot(page, width, "laid-together");
+
+      // What the screen shows is what the service holds.
+      await page.reload();
+      await document(page).waitFor({ timeout: STANDING_MS });
+      expect(await lines.allTextContents()).toEqual([
+        "The reader's first line, written now",
+        "The reader's second line",
+        "A line another writer put in",
+        "A second line from the other writer"
+      ]);
       await page.context().close();
     },
     TEST_MS

@@ -29,17 +29,20 @@ search, links and comments, and shows the notes through a console bundle under i
     (「Comments」);
   - the note link, an inline node naming another note (「Note links」).
 - **The format is JSON rather than the editor's collaborative Yjs state, because one writer at a time is
-  the truth** (「Editing and saving」): every save carries the whole document under the version it was made
-  from, so nothing needs a merge, and the service must read the document — for its search text, its links
+  the truth** (「Editing and saving」): every write names the version it was made from and is refused from any
+  other, so the service never merges, and the service must read the document — for its search text, its links
   and the places its comments stand — which a JSON tree gives it with a plain parser and a Yjs state does
   not. A move to concurrent editing would put the Yjs state beside the JSON, never in its place.
-- **The service reads the document; the client alone writes it.** On every save the service walks the
-  tree and derives three things from it, never asking the client for any: the title, the plain text and
+- **A writer writes the document; the service reads it.** A writer sends it whole, as the editor does on
+  every save, or, holding no editor, names the blocks it changes by their ids and has the service lay the
+  change on the stored document (`docs/api.md`, 「Changing part of a note」). On every write the service walks
+  the tree and derives three things from it, never asking the writer for any: the title, the plain text and
   the note links (「Storage」). The title is the title node's words, else the first line of words the
   blocks hold, cut to 300 characters; the plain text is every block's words, one line a block, a table's
   cells and a note link's title among them. The service never edits a document a writer sent, except to
   name a copy (「Storage」) and to take the comment marks off what a share link opens (「Sharing on the
-  screens」).
+  screens」); a change of blocks writes the blocks it names and the ids of blocks holding none, and nothing
+  else of the document.
 - Metadata beside the document: an id, the title, a version, creation and change moments, a deleted mark,
   the document's size in bytes, an icon and the folder it stands in. The icon is one emoji the reader
   picked, or none; it stands beside the document, not in it. The folder is the owner's (「Folders」), or
@@ -80,9 +83,14 @@ search, links and comments, and shows the notes through a console bundle under i
 - **Everyone else is refused as a stranger:** a signed-in reader the note is not shared with, a member
   whose share was taken back, and a link that ended or never stood each find no note there, the same
   answer as for a note that does not stand, so a refusal tells nothing of what another account holds.
-- **The service does not ask who a member is.** It calls no unit about its members, so it keeps whatever
+- **The service does not ask who a member is.** It checks no key it is asked to share with, so it keeps whatever
   account key the owner shares with; the console's people directory is what offers only the company's people,
-  and a key nobody signs in with opens the note to nobody.
+  and a key nobody signs in with opens the note to nobody. A caller with no directory of its own, such as an
+  agent's tool, finds a person's key through the service's people search, which reads the account service's
+  directory for the reader (`docs/api.md`, 「People」).
+- **A caller acting for a person acts as that person.** An agent's tool calls with the service token and the
+  person's key as the reader, so it reaches the person's own notes and the notes shared with them as far as each
+  share opens, and nothing else (`docs/api.md`, 「The control port」).
 
 ## Folders
 
@@ -126,12 +134,28 @@ search, links and comments, and shows the notes through a console bundle under i
 
 - The editor mounts in the browser only: the console bundle opens the stored document in it, or an
   empty one for a new note, and autosaves it to the service. There is no realtime collaboration: one
-  writer at a time per note is the truth. A concurrent writer is refused, not merged:
+  writer at a time per note is the truth. The service refuses a concurrent writer and never merges:
   - each save names the version it was made from; a stored version past that answers `version-conflict`
-    with the current metadata, and the screen offers the reader a reload;
+    with the current metadata;
+  - a change of part of a note, a writer's with no editor, names the version it read and lands only on that
+    very version, so it never writes over words saved after its writer read the note;
   - autosave is debounced on the editor's document changes, and an unsaved state is marked on the screen.
-- The whole document is stored on each save, replacing the previous one: a note this small earns no
-  log of steps, and whole-document saves keep the service's one table and one version number honest.
+- **The open note follows another writer's save.** Another window, a member holding `edit` or an agent's tool
+  may save the note while it stands open; the service's `note.saved` names the version it made, and the screen
+  passes over its own saves by that version. On another writer's save it reads the note:
+  - with nothing unsent on the screen, it writes the saved document into the open editor where it differs,
+    the caret and the scroll standing, and the bar stays saved;
+  - with words the reader has not sent yet, it lays the two together block by block, each top-level block
+    named by its id from the document both were made from: the saved document, with every block the reader
+    changed, put in or took out written the reader's way, a block both changed standing as the reader wrote
+    it, and the title likewise; the reader's words then go to the service on the version just read;
+  - a save of the reader's that comes back `version-conflict` is laid together the same way and sent again;
+  - where the two cannot be laid together — a top-level block holding no id yet — the note stands in conflict,
+    a band above the document saying so with the key that reloads it.
+  Another writer's change is no step of the reader's undo history: an undo takes back the reader's own changes
+  alone.
+- The whole document is stored on each write, replacing the previous one: a note this small earns no
+  log of steps, and whole-document writes keep the service's one table and one version number honest.
 - **The caret stays in sight as words are written.** The note's scroll is the editor's own scroll parent, and
   the editor scrolls the caret into it as a key moves or writes it, keeping a margin of room around it, so a
   new line written past the foot of the scroll, a deleted one or an arrow key that carries the caret past
@@ -216,8 +240,8 @@ search, links and comments, and shows the notes through a console bundle under i
   share's own two events reach its owner and that member; `note.filed` and `folder.changed` reach the owner
   alone, and `bookmark.changed` the account whose bookmarks they are. The console bundle subscribes through the
   console and reads the navigator again, so a note shared with a reader appears in their shared section
-  without a reload, and an open note reads its threads again on `note.commented`. A
-  restart loses the ring, as every unit's does.
+  without a reload, an open note reads its threads again on `note.commented`, and follows another writer's
+  `note.saved` (「Editing and saving」). A restart loses the ring, as every unit's does.
 
 ## The talk panel
 
@@ -586,8 +610,10 @@ search, links and comments, and shows the notes through a console bundle under i
   comment laid on words, its field and then its thread standing in the document under the commented line and
   above the next, answered, resolved and reopened in place with its words' tint following, closed with the lines
   closing back, and opened again from its marked words and from the comments list; and the Agent over a chosen
-  line against the stand-in agency, its result shown under the passage and inserted below it. It keeps a
-  picture of each.
+  line against the stand-in agency, its result shown under the passage and inserted below it; and another
+  writer's change of part of the note arriving in the open note without a reload, the bar saved and no band
+  standing, then, with words the reader has not sent yet, both standing in the note and read back after a
+  reload. It keeps a picture of each.
 
 ## Sharing on the screens
 

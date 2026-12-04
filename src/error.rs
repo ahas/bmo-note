@@ -5,7 +5,7 @@ use axum::response::{IntoResponse, Response};
 use bmo_app_service::{Refusal, Refused};
 
 /// Every code the service answers, each with its status and what it means.
-pub const CODES: [(&str, u16, &str); 18] = [
+pub const CODES: [(&str, u16, &str); 21] = [
   ("bad-request", 400, "the body or the query is not the shape the route takes"),
   ("unauthorized", 401, "the token is missing or wrong"),
   ("forbidden", 403, "the token is right but the caller may not do this"),
@@ -13,16 +13,23 @@ pub const CODES: [(&str, u16, &str); 18] = [
   ("not-found", 404, "nothing stands at the key the path names"),
   ("gone", 410, "a resume from before the events the service keeps"),
   ("too-large", 413, "a document past the stored byte cap"),
-  ("version-conflict", 409, "a save made from behind the stored version"),
-  ("no-owner", 422, "a service-token call naming no account"),
+  (
+    "version-conflict",
+    409,
+    "a save made from behind the stored version, or a change of blocks from another",
+  ),
+  ("no-owner", 422, "a service-token call naming no account, neither a reader nor an owner"),
   ("bad-doc", 422, "a doc that is not a TipTap document"),
   ("trashed", 422, "a write on a note standing in the trash"),
   ("not-trashed", 422, "a purge of a note that does not stand in the trash"),
   ("no-folder", 422, "a folder named that is not one of the caller's"),
   ("folder-cycle", 422, "a folder moved under itself or under a folder it holds"),
   ("too-deep", 422, "a folder that would stand past the last level"),
+  ("no-block", 422, "a change naming a block the note does not hold"),
   ("unanswered", 502, "the note assistant's ask came back with no answer"),
+  ("directory-failed", 502, "the account service's people directory could not answer"),
   ("no-agent", 503, "no agency is named for the note assistant"),
+  ("no-directory", 503, "no account service is named for the people directory"),
   ("failed", 500, "the service failed"),
 ];
 
@@ -124,6 +131,18 @@ impl ApiError {
 
   pub fn not_trashed(id: &str) -> Self {
     Self::of("not-trashed", format!("The note {id} does not stand in the trash."))
+  }
+
+  pub fn no_block(id: &str) -> Self {
+    Self::of("no-block", format!("No block {id} stands in the note."))
+  }
+
+  pub fn directory_failed(error: impl Into<String>) -> Self {
+    Self::of("directory-failed", error)
+  }
+
+  pub fn no_directory() -> Self {
+    Self::of("no-directory", "No account service is named, so no people directory answers.")
   }
 
   pub fn unanswered(error: impl Into<String>) -> Self {

@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 
 use crate::app::App;
 use crate::comments;
-use crate::doc::{checked, derived, parsed, titled, without_comments};
+use crate::doc::{ChangeRefusal, changed, checked, derived, parsed, titled, without_comments};
 use crate::error::ApiError;
 use crate::events::Record;
 use crate::model::{
@@ -31,9 +31,12 @@ use crate::own;
 use crate::share;
 use crate::store::{Copied, Saved, Written, held_by};
 use crate::wire::{
-  Access, DeleteQuery, EventsQuery, Health, NewCopy, NewNote, Note, NoteEvent, NoteIcon, NoteMeta,
-  NoteQuery, NoteSave, NotesQuery, Page, ReadQuery, StreamEvent,
+  Access, DeleteQuery, EventsQuery, Health, NewCopy, NewNote, Note, NoteChanged, NoteChanges, NoteEvent,
+  NoteIcon, NoteMeta, NoteQuery, NoteSave, NotesQuery, Page, ReadQuery, StreamEvent,
 };
+
+/// The most block changes one call carries.
+const CHANGES_MAX: usize = 200;
 
 /// The most rows and events one page holds.
 pub const PAGE_MAX: i64 = 200;
@@ -79,6 +82,7 @@ fn screens() -> Router<Arc<App>> {
     .route("/notes", get(list_notes).post(create_note))
     .route("/notes/{noteId}", get(read_note).patch(save_note).delete(delete_note))
     .route("/notes/{noteId}/blobs/{blobId}", get(read_blob).put(put_blob))
+    .route("/notes/{noteId}/changes", post(change_note))
     .route("/notes/{noteId}/icon", put(write_icon))
     .route("/notes/{noteId}/duplicate", post(duplicate_note))
     .route("/notes/{noteId}/backlinks", get(backlinks))
@@ -88,12 +92,14 @@ fn screens() -> Router<Arc<App>> {
     .merge(own::routes())
     .merge(share::routes())
     .merge(crate::project_source::routes())
+    .merge(crate::people::routes())
 }
 
 /// Who calls.
 #[derive(Clone, Debug)]
 pub(crate) struct Caller {
-  /// The service token's caller, rather than the console's.
+  /// A service-token call acting for the account its `owner` names, rather than for a reader named in
+  /// `Owner-Key`.
   pub service: bool,
   /// The account the call answers for: the reader's key, or the service token's `owner`.
   pub owner: String,
@@ -126,10 +132,11 @@ pub(crate) fn credential(app: &App, headers: &HeaderMap) -> Answer<bool> {
   }
 }
 
-/// The account a route of the screens answers for: the reader's key on a console call, the named
-/// `owner` on a service-token call.
+/// The account a route of the screens answers for: the reader's key on a console call and on a service-token
+/// call naming a reader in `Owner-Key`, the named `owner` on any other service-token call.
 pub(crate) fn caller(app: &App, headers: &HeaderMap, owner: Option<String>) -> Answer<Caller> {
-  if credential(app, headers)? {
+  let service = credential(app, headers)?;
+  if service && header_text(headers, OWNER_KEY_HEADER).is_none() {
     let owner = owner.map(|owner| owner.trim().to_owned()).filter(|owner| !owner.is_empty());
     let owner = owner.ok_or_else(ApiError::no_owner)?;
     if owner.chars().count() > KEY_MAX {
@@ -140,7 +147,8 @@ pub(crate) fn caller(app: &App, headers: &HeaderMap, owner: Option<String>) -> A
       owner,
     });
   }
-  // The console face's guard has held the call to the manifest's role and owner key; the key names the account.
+  // The console face's guard has held a console call to the manifest's role and owner key, and a service-token
+  // call names its reader itself; either way the key names the account, and `owner` the note's owner.
   let key = header_text(headers, OWNER_KEY_HEADER)
     .ok_or_else(|| {
       ApiError::forbidden("The call carries no Owner-Key.")
@@ -243,8 +251,20 @@ pub(crate) fn publish_note(app: &App, kind: &str, owner: &str, note: &str, audie
   let data = NoteEvent {
     note_id: note.to_owned(),
     owner: owner.to_owned(),
+    version: None,
   };
   app.events.publish(kind, data, audience);
+}
+
+/// A note's `note.saved` published to `audience`, with the version it now stands at, so an open screen tells
+/// its own save from another writer's.
+pub(crate) fn publish_saved(app: &App, owner: &str, note: &str, version: i64, audience: Vec<String>) {
+  let data = NoteEvent {
+    note_id: note.to_owned(),
+    owner: owner.to_owned(),
+    version: Some(version),
+  };
+  app.events.publish("note.saved", data, audience);
 }
 
 /// The caller of the event stream: the service token reads every one, the console reader its own.
@@ -375,7 +395,7 @@ async fn create_note(
     .create(&caller.owner, &id, &doc, &said, folder, at)
     .map_err(ApiError::failed)?;
   if made {
-    publish_note(&app, "note.saved", &caller.owner, &id, vec![caller.owner.clone()]);
+    publish_saved(&app, &caller.owner, &id, meta.version, vec![caller.owner.clone()]);
   }
   let status = if made { StatusCode::CREATED } else { StatusCode::OK };
   Ok(json_answer(status, meta))
@@ -443,7 +463,7 @@ async fn save_note(
   match saved {
     Saved::Unchanged(meta) => Ok(json_answer(StatusCode::OK, reach.held(meta))),
     Saved::Saved(meta) => {
-      published("note.saved");
+      publish_saved(&app, &reach.owner, &id, meta.version, audience(&app, &reach.owner, &id));
       Ok(json_answer(StatusCode::OK, reach.held(meta)))
     }
     Saved::Restored(meta) => {
@@ -453,6 +473,68 @@ async fn save_note(
     Saved::Conflict(meta) => Ok(conflict_answer(&reach, meta)),
     Saved::Missing => Err(ApiError::not_found(format!("No note {id} stands."))),
     Saved::Trashed => Err(ApiError::trashed(&id)),
+  }
+}
+
+/// Changes some of a live note's blocks, or its title, laid by the service on the stored document, from the
+/// version the writer read and from no other (`docs/api.md`, 「Changing part of a note」).
+async fn change_note(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  given_query: Result<Query<NoteQuery>, QueryRejection>,
+  bytes: Bytes,
+) -> Answer<Response> {
+  let reach = reach(&app, &headers, query(given_query)?.owner, &id)?;
+  reach.writes()?;
+  let given: NoteChanges = body(&bytes)?;
+  if given.version < 1 {
+    return Err(ApiError::bad_request("version is a whole number from 1."));
+  }
+  if given.title.is_none() && given.changes.is_empty() {
+    return Err(ApiError::bad_request("A change names a title, one block change or more, or both."));
+  }
+  if given.changes.len() > CHANGES_MAX {
+    return Err(ApiError::bad_request(format!("A call carries at most {CHANGES_MAX} block changes.")));
+  }
+  let title = given.title.as_deref().map(clean_title).transpose()?;
+  let stored = match app.store.note(&reach.owner, &id, Some(false)).map_err(ApiError::failed)? {
+    Some(row) => row,
+    None if app.store.meta(&reach.owner, &id, Some(true)).map_err(ApiError::failed)?.is_some() => {
+      return Err(ApiError::trashed(&id));
+    }
+    None => return Err(ApiError::not_found(format!("No note {id} stands."))),
+  };
+  if given.version != stored.meta.version {
+    return Ok(conflict_answer(&reach, stored.meta));
+  }
+  let (doc, blocks) = changed(&stored_doc(&stored.doc)?, title.as_deref(), &given.changes, &mut fresh_id)
+    .map_err(|refusal| match refusal {
+    ChangeRefusal::NoBlock(block) => ApiError::no_block(&block),
+    ChangeRefusal::BadNode(why) => ApiError::bad_doc(why),
+  })?;
+  let written = checked(&doc, app.settings.notes.max_doc_bytes)?;
+  let said = derived(&doc);
+  // The stored version is the one the change was laid on: a save landing between the read and this write holds
+  // it up, and the write is then refused as from behind.
+  let saved = app
+    .store
+    .save(&reach.owner, &id, Some((&written, &said)), stored.meta.version, false, now_ms())
+    .map_err(ApiError::failed)?;
+  match saved {
+    Saved::Saved(meta) => {
+      publish_saved(&app, &reach.owner, &id, meta.version, audience(&app, &reach.owner, &id));
+      let answer = NoteChanged {
+        note: reach.held(meta),
+        blocks,
+      };
+      Ok(json_answer(StatusCode::OK, answer))
+    }
+    Saved::Conflict(meta) => Ok(conflict_answer(&reach, meta)),
+    Saved::Trashed => Err(ApiError::trashed(&id)),
+    Saved::Missing | Saved::Unchanged(_) | Saved::Restored(_) => {
+      Err(ApiError::not_found(format!("No note {id} stands.")))
+    }
   }
 }
 
@@ -527,8 +609,8 @@ async fn write_icon(
   let given: NoteIcon = body(&bytes)?;
   let icon = clean_icon(&given.icon)?;
   let written = app.store.set_icon(&reach.owner, &id, &icon).map_err(ApiError::failed)?;
-  if matches!(written, Written::Done(_)) {
-    publish_note(&app, "note.saved", &reach.owner, &id, audience(&app, &reach.owner, &id));
+  if let Written::Done(meta) = &written {
+    publish_saved(&app, &reach.owner, &id, meta.version, audience(&app, &reach.owner, &id));
   }
   written_answer(&reach, &id, written)
 }
@@ -567,7 +649,7 @@ async fn duplicate_note(
     .map_err(ApiError::failed)?;
   match copied {
     Copied::Made(meta) => {
-      publish_note(&app, "note.saved", &reach.account, &copy, vec![reach.account.clone()]);
+      publish_saved(&app, &reach.account, &copy, meta.version, vec![reach.account.clone()]);
       Ok(json_answer(StatusCode::CREATED, meta))
     }
     Copied::Missing => Err(ApiError::not_found(format!("No note {id} stands live."))),

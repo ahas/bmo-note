@@ -28,7 +28,11 @@ export type SaveEvent =
   | { type: "unreachable" }
   | { type: "conflict"; note: NoteMeta }
   | { type: "refused"; code: string }
-  | { type: "reloaded"; meta: NoteMeta };
+  | { type: "reloaded"; meta: NoteMeta }
+  /** A save came back behind another writer's: the change it carried is still to be sent. */
+  | { type: "behind" }
+  /** Another writer's save was taken into the open document, the reader's unsent words laid on it or none. */
+  | { type: "followed"; meta: NoteMeta; unsent: boolean };
 
 export function initialSaveState(meta: NoteMeta): SaveState {
   return { kind: "saved", version: meta.version };
@@ -70,6 +74,10 @@ export function nextSaveState(state: SaveState, event: SaveEvent): SaveState {
     }
     case "reloaded":
       return { kind: "saved", version: event.meta.version };
+    case "behind":
+      return state.kind === "saving" ? { kind: "queued", version: state.version } : state;
+    case "followed":
+      return event.unsent ? { kind: "queued", version: event.meta.version } : { kind: "saved", version: event.meta.version };
   }
 }
 

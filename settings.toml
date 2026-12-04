@@ -41,3 +41,17 @@ role = "note-assistant"
 # registration in agency is filed under answers the ask, or that supervisor's organisation unit where no account
 # files it. Empty, an administrator is asked for as any other reader, under his own BMO, u<key>.
 supervisor = ""
+
+# The account service, whose people directory the people search reads (docs/api.md, 「People」).
+[accounts]
+# Its base address; empty, the people search answers no-directory.
+address = ""
+# Its server token.
+token = ""
+
+# The receiver, which the hosted tool asks whose words the turn it answers holds (docs/api.md, 「The hosted tool」).
+[receiver]
+# Its base address; empty, the hosted tool refuses every call.
+address = ""
+# Its service token.
+token = ""
