@@ -25,7 +25,7 @@ describe("the cursor", () => {
     expect(cursor).toBe(`${base64url("Plan: draft")}:n1`);
     expect(cursor.split(":")).toHaveLength(2);
     expect(base64url("ÿþ?")).not.toMatch(/[+/=]/);
-    expect(Buffer.from(base64url("\uc608\uc0b0"), "base64url").toString("utf8")).toBe("\uc608\uc0b0");
+    expect(Buffer.from(base64url("Caf\u00e9 \u20ac5"), "base64url").toString("utf8")).toBe("Caf\u00e9 \u20ac5");
   });
 });
 

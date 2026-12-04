@@ -55,7 +55,7 @@ impl Scratch {
     fs::write(folder.join("bundle.css"), ".note-screen{color:red}\n").expect("the stylesheet is written");
     fs::write(
       folder.join("words.json"),
-      r#"{"en":{"note":{"title":"Notes"}},"ko":{"note":{"title":"노트"}}}"#,
+      r#"{"en":{"note":{"title":"Notes"}},"ko":{"note":{"title":"Notes (ko)"}}}"#,
     )
     .expect("the words are written");
     fs::create_dir_all(folder.join("fonts")).expect("the font folder is made");

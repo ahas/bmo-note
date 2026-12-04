@@ -39,7 +39,7 @@ async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
   // The words and the module are the note's own build: the words for no reader, the module a reader's.
   let (status, words) = answered(ran.as_console("GET", read["words"].as_str().expect("a path"))).await;
   assert_eq!(status, StatusCode::OK);
-  assert_eq!(words["ko"]["note"]["title"], "노트");
+  assert_eq!(words["ko"]["note"]["title"], "Notes (ko)");
   let module = read["bundle"].as_str().expect("a path");
   let response = ran.as_reader("GET", module, "1", "member").send().await.expect("the module answers");
   assert_eq!(response.status(), StatusCode::OK);

@@ -1,6 +1,6 @@
 // The notes the screens' browser test stands its screens on: realistic notes of a Korean-speaking team, each a
 // TipTap document of its title and its lines, saved through the dev host's relay with its icon. The words are
-// written as escapes, so the code holds no Hangul of its own (the bundle's check, 「the code」).
+// written as escapes, and the file stands in the language ledger, since its Korean is the input the screens read.
 
 import type { Page } from "playwright-core";
 import type { DocNode } from "../../shared/types";

@@ -32,7 +32,7 @@ describe("titleOf", () => {
   });
 
   test("the line is capped where the service stores it", () => {
-    expect(Array.from(titleOf(doc("あ".repeat(TITLE_MAX + 50)))).length).toBe(TITLE_MAX);
+    expect(Array.from(titleOf(doc("\u00e9".repeat(TITLE_MAX + 50)))).length).toBe(TITLE_MAX);
   });
 
   test("a document with nothing written stands without a title", () => {

@@ -22,7 +22,11 @@ dir = "tools"
 
 [check]
 # The sweeps that read the tree before anything runs.
-quick = ["layout", "dependencies", "cargo-profile", "shared-versions"]
+quick = ["layout", "dependencies", "cargo-profile", "shared-versions", "language"]
+# The language ledger holds the two files that cannot do without Hangul: the Korean search input the
+# trigram search test reads, and the Korean notes the screens' browser test stands on. A file the ledger
+# does not name is allowed none (the testbed's docs/checks.md, the language check).
+language_ledger = "language-ledger.json"
 # The base library the service crate takes by a path beside this checkout.
 base_libraries = ["bmo-app-service", "bmo-app-transport", "bmo-console-face"]
 
