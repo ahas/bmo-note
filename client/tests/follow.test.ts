@@ -30,6 +30,13 @@ describe("laidTogether", () => {
     expect(laidTogether(base, mine, saved)).toEqual(doc(title("Mine"), line("a", "mine"), line("b", "two"), line("c", "three")));
   });
 
+  test("a block the reader changed stands where the other writer took it out", () => {
+    const mine = doc(title("Plans"), line("a", "one"), line("b", "two, mine"), line("c", "three"));
+    const saved = doc(title("Plans"), line("a", "one"), line("c", "three"));
+
+    expect(laidTogether(base, mine, saved)).toEqual(doc(title("Plans"), line("a", "one"), line("b", "two, mine"), line("c", "three")));
+  });
+
   test("a block the reader took out stays out, and a block put in first stands first", () => {
     const mine = doc(title("Plans"), line("f", "first of mine"), line("a", "one"), line("c", "three"));
     const saved = doc(title("Plans"), line("a", "one"), line("b", "two, theirs"), line("c", "three"));

@@ -9,7 +9,8 @@ import type { DocNode } from "./rows";
 
 /** The reader's document laid on another writer's save, from the document both were made from: the saved
  * document, with every top-level block the reader changed, put in or took out since `base` written the reader's
- * way. A block both changed stands as the reader wrote it. The title follows the same rule. Answers null where
+ * way. A block both changed stands as the reader wrote it, and so does one the reader changed and the other
+ * writer took out. The title follows the same rule. Answers null where
  * a top-level block of any of the three holds no id, since such a block cannot be told apart from another. */
 export function laidTogether(base: DocNode, mine: DocNode, saved: DocNode): DocNode | null {
   const baseBlocks = blocksOf(base);
@@ -32,13 +33,15 @@ export function laidTogether(base: DocNode, mine: DocNode, saved: DocNode): DocN
     else laid.push(same(held, was) ? block : held);
   }
 
-  // The blocks the reader put in, each after the block it follows on the reader's screen.
+  // The blocks the reader put in, and those the reader changed that the other writer took out, each after the
+  // block it follows on the reader's screen.
   const standing = new Set(laid.map(idOf));
 
   mineBlocks.forEach((block, at) => {
     const id = idOf(block);
+    const was = before.get(id);
 
-    if (before.has(id) || standing.has(id)) return;
+    if (standing.has(id) || (was !== undefined && same(block, was))) return;
 
     const after = mineBlocks
       .slice(0, at)

@@ -154,8 +154,8 @@ search, links and comments, and shows the notes through a console bundle under i
     the caret and the scroll standing, and the bar stays saved;
   - with words the reader has not sent yet, it lays the two together block by block, each top-level block
     named by its id from the document both were made from: the saved document, with every block the reader
-    changed, put in or took out written the reader's way, a block both changed standing as the reader wrote
-    it, and the title likewise; the reader's words then go to the service on the version just read;
+    changed, put in or took out written the reader's way, a block both changed, or changed by the reader and
+    taken out by the other, standing as the reader wrote it, and the title likewise; the reader's words then go to the service on the version just read;
   - a save of the reader's that comes back `version-conflict` is laid together the same way and sent again;
   - another writer's save heard while a save of the reader's is on its way is remembered, and followed once the
     reader's save has answered where it stands past the version that save made;
