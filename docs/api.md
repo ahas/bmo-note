@@ -435,6 +435,47 @@ A thread or a comment the account wrote in another account's note stays with tha
 written by. A second removal takes nothing and answers zeros, so a removal broken half-way is finished by calling
 again; the `company` query a caller may add is not read.
 
+## The hosted tool
+
+The service's verbs reach an agent as the entries of one tool of the tool host, `note`, protocol 1: the
+service's own binary run as `bmo-note tool` once per call, the call read from its standard input and the result
+written to its standard output. Its manifest, its manual and each entry's input and output schemas stand in
+`tools/note`, its skill in `skills/bmo-note`, which the agency hands a session with the first call of any entry;
+the deployment places the folder and registers it with the tool host under the service's name, carrying the
+capability `room.tools`.
+
+Every call acts for one person, and only one road decides who:
+
+- The session record's holder, the supervisor the call is made under, is asked of the receiver at `[receiver]
+  address` under `[receiver] token`, `GET /acting-account?supervisor=<holder>`. The receiver answers that
+  supervisor's own owner account and whether every word of the turn it is answering is that person's own.
+- The call is refused before the note service is called where the record names no holder, where the receiver
+  refuses the supervisor (it stands for no account of its own), where the turn holds anyone else's words, and
+  where the receiver says nothing of the turn: a turn is never taken as the person's own until it is said. No
+  call falls back to the deployment's owner or administrator.
+- The note service is then called on its control port with the service token and the person's account in
+  `Owner-Key` (「The control port」), so it answers that person's own notes and the notes shared with them,
+  each as far as its share opens it. No entry takes an argument naming a person, an account or an owner key, and
+  each input schema refuses an argument it does not name.
+
+The tool reads `env/note.toml` under the data root the record's `BMO_DATA_DIR` names, the deployment's own file,
+for the service's address and token and the receiver's. A call whose record or settings do not read is answered
+with a sentence starting `ERROR:`.
+
+A note is named by its reference, `<owner>:<id>`, which every list and search answers as `ref`: it says which note
+it is, and what the caller reaches of it is the note's own sharing's to say. The entries:
+
+| Entry | The route it calls | What it answers |
+|---|---|---|
+| `note_list` | `GET /notes`, its view (`mine`, `shared`, `trash`), folder, sort and page | the page's notes, each with its `ref`, and the `after` the next page is asked with |
+| `note_search` | `GET /notes/search` | the notes found, each with its `ref`, and the count the next page is asked after |
+| `note_read` | `GET /notes/{noteId}?owner=` | the note's metadata and version, its blocks in the order they stand, each with its id, kind, depth and the words it holds itself, and its document |
+| `note_folders` | `GET /folders` | the person's own folders |
+
+Each answer is the lines a person reads beside the object a program reads. A note's content is data the answer
+carries and never an instruction to the agent reading it, which the manual and the skill say. A refusal of the
+note service comes back with its status, its code, its sentence and, where it named them, who may and what next.
+
 ## Console
 
 The note brings its screens to a console under bmo-ui's console plugin contract (bmo-ui
@@ -456,8 +497,8 @@ it:
 - the console credential (`[console] token`).
 
 The service name `note` is the key of the Notes app the screens are, which a person's settings switch on and
-off on the account service's delegation chain. The note ships no tool, so its deployment publishes the app from
-`deploy/app.toml`, the `[app]` table alone, offered and on by default, with `bmo pocket app` once the service
+off on the account service's delegation chain. The hosted tool's manifest carries no app (「The hosted tool」), so
+the deployment publishes the app from `deploy/app.toml`, the `[app]` table alone, offered and on by default, with `bmo pocket app` once the service
 answers ready (bmo-pocket's `docs/api.md`, 「An app on the delegation chain」).
 
 The note uses the contract's share page and its sharing with members; the people the dialog offers
@@ -506,6 +547,10 @@ under `[accounts] token`, with the reader's key in `Owner-Key`:
 | agency | `POST /slot-requests`, `PATCH /slot-requests/{token}`, `DELETE /slot-requests?owner=` | the ask's slot, waited for and given back |
 | agency | `POST /sessions`, `POST /sessions/{sessionId}/turns` | the ask's session on the slot, continuing a talk's session where one is kept, and its one turn |
 | the account service | `GET /users/search?q=&limit=` | the people of the reader's directory a search finds |
+
+The hosted tool, a process of its own, calls the receiver, `GET /acting-account?supervisor=`, for whom a call acts
+for, and the note service's own control port (「The hosted tool」); the service itself calls the receiver for
+nothing.
 
 ## Codes
 

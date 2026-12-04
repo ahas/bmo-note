@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_read input",
+  "description": "`note_read`: one note with its blocks and its document.",
+  "type": "object",
+  "properties": {
+    "note": {
+      "description": "The note's reference, `<owner>:<id>`, as a list or a search answers it as `ref`.",
+      "type": "string"
+    },
+    "trashed": {
+      "description": "The person's own note where it rests in the trash.",
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "note"
+  ]
+}

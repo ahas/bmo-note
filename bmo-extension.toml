@@ -13,4 +13,6 @@ repository = "https://github.com/ahas/bmo-note"
 
 [contributes]
 apps = ["note"]
+tools = ["note"]
+skills = ["bmo-note"]
 memory_packs = ["note.when"]

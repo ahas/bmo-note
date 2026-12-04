@@ -1,10 +1,11 @@
 //! The service's wire types (`docs/api.md`): what each route takes and answers, in the platform's format.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// A note as the list and the writes answer it, without its document.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteMeta {
   pub id: String,
@@ -30,7 +31,7 @@ pub struct NoteMeta {
 
 /// What a caller holds of a note: the note's own account, or a member's share (`docs/design.md`, 「Who
 /// owns a note, and who it is shared with」).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Access {
   Owner,
@@ -204,6 +205,24 @@ pub enum BlockChange {
   Remove { block: String },
 }
 
+/// One block of a note's document as a reader without an editor is given it: what a change of part of the note
+/// names it by, what it is, how deep it stands, and the words it holds itself (`docs/api.md`, 「The hosted
+/// tool」).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteBlock {
+  /// The block's id, which a change names it by; empty for a block written before ids were kept, which the next
+  /// write of the note gives one.
+  pub block: String,
+  /// The node's type: `paragraph`, `heading`, `bulletList`, `listItem`, `image`, `table` and the rest.
+  pub kind: String,
+  /// 0 for a block standing in the note itself, one more for each block it stands inside.
+  pub depth: usize,
+  /// The words the block holds itself, its line breaks kept; empty for a block holding only other blocks or
+  /// none, such as a list, an image or a divider.
+  pub text: String,
+}
+
 /// A change of part of a note answered: the note as it now stands, and for each change in order the ids of
 /// the blocks it wrote.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -237,7 +256,7 @@ pub struct PeopleQuery {
 }
 
 /// The order a list stands in (`docs/api.md`, 「Notes」).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum ListOrder {
   /// Newest changed first.
@@ -339,7 +358,7 @@ pub struct RecentQuery {
 }
 
 /// The order a search answers in (`docs/api.md`, 「Search」).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum SearchOrder {
   /// Relevance, a title match weighing more and a recent change ahead.
@@ -376,7 +395,7 @@ pub struct SearchQuery {
 }
 
 /// A stretch of a note's text around a match, and the places the terms stand in it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Snippet {
   pub text: String,
@@ -385,7 +404,7 @@ pub struct Snippet {
 }
 
 /// One note a search found.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchHit {
   #[serde(flatten)]
@@ -552,7 +571,7 @@ pub struct CommentEvent {
 }
 
 /// One of an account's folders (`docs/api.md`, 「Folders」).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Folder {
   pub id: String,

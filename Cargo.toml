@@ -16,10 +16,12 @@ bmo-app-transport = { path = "../../base/app-sdk/crates/transport" }
 clap = { version = "4.6.7", features = ["derive", "env"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
 futures-util = "0.3.34"
+inventory = "0.3.24"
 regex = "1.13.1"
 reqwest = { version = "0.13.5", features = ["json", "query", "stream"] }
 rusqlite = { version = "0.32.1", features = ["bundled"] }
 rust-ini = "0.21"
+schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tokio = { version = "1.53.3", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
@@ -60,10 +62,15 @@ clap.workspace = true
 config.workspace = true
 # The event stream, read as it comes.
 futures-util.workspace = true
-# The health verb's call to the service.
+# The hosted tool's entries, each registered beside its own answer and schemas.
+inventory.workspace = true
+# The health verb's call to the service, the hosted tool's calls of the service and the receiver, and the people
+# search's call of the account service.
 reqwest.workspace = true
 # The notes, one SQLite file.
 rusqlite.workspace = true
+# The hosted tool's schemas, written from the types its entries take and answer.
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

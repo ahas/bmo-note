@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_search input",
+  "description": "`note_search`: the person's notes whose title or text holds what `q` asks.",
+  "type": "object",
+  "properties": {
+    "after": {
+      "description": "How many rows of the same search were already read.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "default": null,
+      "minimum": 0
+    },
+    "in": {
+      "description": "The views searched: `mine` and `shared` where none is given; `trash` too where asked.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/View"
+      }
+    },
+    "limit": {
+      "description": "1 to 50; 20 where none is given.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "default": null,
+      "maximum": 50,
+      "minimum": 1
+    },
+    "q": {
+      "description": "1 to 200 characters: terms parted by spaces, every one standing in the note, a run in double quotes one term.",
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1
+    },
+    "since": {
+      "description": "Epoch milliseconds: the notes changed at or after it.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "default": null
+    },
+    "sort": {
+      "description": "`best` (the default), `changed` or `created`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SearchOrder"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "titleOnly": {
+      "description": "The titles alone.",
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "q"
+  ],
+  "$defs": {
+    "SearchOrder": {
+      "description": "The order a search answers in (`docs/api.md`, 「Search」).",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "changed",
+            "created"
+          ]
+        },
+        {
+          "description": "Relevance, a title match weighing more and a recent change ahead.",
+          "type": "string",
+          "const": "best"
+        }
+      ]
+    },
+    "View": {
+      "description": "Which of the person's notes a list or a search reads.",
+      "oneOf": [
+        {
+          "description": "The person's own live notes.",
+          "type": "string",
+          "const": "mine"
+        },
+        {
+          "description": "The live notes other people share with the person.",
+          "type": "string",
+          "const": "shared"
+        },
+        {
+          "description": "The person's own notes in the trash.",
+          "type": "string",
+          "const": "trash"
+        }
+      ]
+    }
+  }
+}

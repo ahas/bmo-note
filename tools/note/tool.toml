@@ -1,0 +1,60 @@
+# The note service's hosted tool (docs/api.md, 「The hosted tool」): a person's notes listed, searched and read
+# with the ids of their blocks, and their folders, as entries a supervisor calls, each one call of one route under
+# the route's own names and fields. Every entry acts for the person whose own words the turn it answers holds,
+# judged from the session record by the receiver: no argument names a person, an account or an owner key, and a
+# call on a turn that is not that person's own is refused before any note is reached. A note shared with the
+# person is reached as far as its share opens. The executable is the service's own binary, run as
+# `bmo-note tool`; the crate's tests hold every entry here to the executable answering it and to the schemas kept
+# beside this manifest, which `cargo run --example tool_schemas` writes.
+
+[tool]
+name = "note"
+protocol = 1
+language = "rust"
+build = 'cargo build --release --bin bmo-note && cp "$BMO_CARGO_TARGET/release/bmo-note" "$BMO_TOOL_OUT/"'
+check = 'cargo test --test main tool::'
+run = ["bmo-note", "tool"]
+
+[[entry]]
+namespace = "bmo"
+name = "note_list"
+title = "List the notes"
+description = "One page of this person's notes: their own, the ones shared with them, or their own in the trash, each with the reference the other entries take."
+manual = "manual.md"
+input = "note_list.json"
+output = "note_list.output.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "note_search"
+title = "Search the notes"
+description = "This person's notes, own and shared, whose title or text holds the words asked, with a stretch of the text around each match."
+manual = "manual.md"
+input = "note_search.json"
+output = "note_search.output.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "note_read"
+title = "Read a note"
+description = "One note this person owns or is shared, with its version, its blocks in order each by the id a change names it by, and its document."
+manual = "manual.md"
+input = "note_read.json"
+output = "note_read.output.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "note_folders"
+title = "List the folders"
+description = "This person's own note folders, each with the id a list of notes takes."
+manual = "manual.md"
+input = "note_folders.json"
+output = "note_folders.output.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]

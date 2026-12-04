@@ -91,6 +91,11 @@ search, links and comments, and shows the notes through a console bundle under i
 - **A caller acting for a person acts as that person.** An agent's tool calls with the service token and the
   person's key as the reader, so it reaches the person's own notes and the notes shared with them as far as each
   share opens, and nothing else (`docs/api.md`, 「The control port」).
+- **The service's hosted tool acts for the person whose own words the turn holds.** Its entries are the service's
+  routes as an agent calls them, in the service's own binary; the person is the account the receiver says the
+  session's supervisor acts as, and a turn holding anyone else's words, or one the receiver says nothing of, is
+  refused before any note is reached. No entry takes a person as an argument (`docs/api.md`, 「The hosted
+  tool」).
 
 ## Folders
 
@@ -704,3 +709,6 @@ search, links and comments, and shows the notes through a console bundle under i
 - The Agent and the talk reach agency's control port at the address the settings name, with the token the
   data root's `env/` holds under the name they give (`docs/api.md`, 「Settings」); a deployment naming no
   agency has the Agent answer that no agent stands.
+- The hosted tool is placed from `tools/note` and registered with the tool host at every release, and its skill
+  travels in the release's `skills/` folder; it reads the same `env/note.toml` for the service's address and the
+  receiver's.

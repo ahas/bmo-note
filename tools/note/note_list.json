@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_list input",
+  "description": "`note_list`: one page of the person's notes in the order asked.",
+  "type": "object",
+  "properties": {
+    "after": {
+      "description": "The `after` the page before answered: the page after it.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "folder": {
+      "description": "With `mine` alone: the folder's id, as `note_folders` names it, for the notes standing in it, or the empty\nstring for the notes standing in no folder.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "limit": {
+      "description": "1 to 200; 50 where none is given.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "default": null,
+      "maximum": 200,
+      "minimum": 1
+    },
+    "sort": {
+      "description": "`changed` (newest changed first) where none is asked, `created` or `title`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ListOrder"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "view": {
+      "description": "`mine` where none is asked: the person's own live notes; `shared`, the notes shared with them; `trash`, their\nown notes in the trash.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/View"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ListOrder": {
+      "description": "The order a list stands in (`docs/api.md`, 「Notes」).",
+      "oneOf": [
+        {
+          "description": "Newest changed first.",
+          "type": "string",
+          "const": "changed"
+        },
+        {
+          "description": "Newest made first.",
+          "type": "string",
+          "const": "created"
+        },
+        {
+          "description": "By title, without regard to case, untitled notes last.",
+          "type": "string",
+          "const": "title"
+        }
+      ]
+    },
+    "View": {
+      "description": "Which of the person's notes a list or a search reads.",
+      "oneOf": [
+        {
+          "description": "The person's own live notes.",
+          "type": "string",
+          "const": "mine"
+        },
+        {
+          "description": "The live notes other people share with the person.",
+          "type": "string",
+          "const": "shared"
+        },
+        {
+          "description": "The person's own notes in the trash.",
+          "type": "string",
+          "const": "trash"
+        }
+      ]
+    }
+  }
+}

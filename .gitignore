@@ -1,5 +1,5 @@
 # The Rust build, the deployment's own settings link, the console bundle's install, its build and its dev host's
-# build, and the code graph areas.
+# build, the hosted tool's placed folder, and the code graph areas.
 /target
 /settings.local.toml
 /node_modules
@@ -14,4 +14,5 @@
 /client/dev-app/.nuxt
 /client/dev-app/dist
 /client/dev-app/tsconfig.tsbuildinfo
+/tools/note/.placed
 .graph/

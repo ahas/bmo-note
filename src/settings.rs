@@ -14,6 +14,8 @@ const DEFAULTS: &str = include_str!("../settings.toml");
 pub const SETTINGS_FILE: &str = "settings.toml";
 /// The file a deployment overrides it with.
 pub const LOCAL_SETTINGS_FILE: &str = "settings.local.toml";
+/// The deployment's settings file, under the data root's `env/` folder.
+pub const DEPLOYED_FILE: &str = "note.toml";
 /// The environment variable naming the settings folder.
 pub const SETTINGS_FOLDER: &str = "BMO_NOTE_SETTINGS";
 /// What every environment variable that sets a key begins with.
@@ -125,6 +127,19 @@ impl Settings {
       .build()
       .and_then(Config::try_deserialize)
       .map_err(|why| format!("the settings could not be read: {why}"))
+  }
+
+  /// The settings the hosted tool reads: the defaults, then the deployment's own file under `data_root`,
+  /// `env/note.toml`, which must stand (`docs/api.md`, 「The hosted tool」). The process's environment is passed
+  /// over, since the tool host starts a tool with a clean one.
+  pub fn deployed(data_root: &Path) -> Result<Self, String> {
+    let file = data_root.join("env").join(DEPLOYED_FILE);
+    Config::builder()
+      .add_source(File::from_str(DEFAULTS, FileFormat::Toml))
+      .add_source(File::from(file.clone()).format(FileFormat::Toml).required(true))
+      .build()
+      .and_then(Config::try_deserialize)
+      .map_err(|why| format!("the settings {} could not be read: {why}", file.display()))
   }
 
   /// The data root: the settings', else the deployment's conventional one under the home.

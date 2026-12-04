@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 
 use crate::error::ApiError;
 use crate::model::{KEY_MAX, TITLE_MAX, valid_id};
-use crate::wire::BlockChange;
+use crate::wire::{BlockChange, NoteBlock};
 
 /// The node types that stand inside a line of words; every other node is a block.
 const INLINE: [&str; 3] = ["text", "mention", "hardBreak"];
@@ -35,6 +35,44 @@ const BLOCK_TYPES: [&str; 12] = [
 
 /// The attribute a block's id stands in.
 const BLOCK_ATTR: &str = "block";
+
+/// Every block of the document in the order it stands, each at its depth with its id and the words it holds
+/// itself: how a reader without an editor reads the note and names what it changes.
+pub fn blocks(doc: &Value) -> Vec<NoteBlock> {
+  let mut found = Vec::new();
+  for node in children(doc).iter().filter(|node| kind(node) != "title") {
+    blocks_of(node, 0, &mut found);
+  }
+  found
+}
+
+/// A block and the blocks inside it; a node of another kind — a table's row or cell — is walked through, its
+/// blocks standing at its own depth.
+fn blocks_of(node: &Value, depth: usize, found: &mut Vec<NoteBlock>) {
+  if INLINE.contains(&kind(node)) {
+    return;
+  }
+  let nodes = children(node);
+  let inner = if BLOCK_TYPES.contains(&kind(node)) {
+    let text = if nodes.iter().any(|child| INLINE.contains(&kind(child))) {
+      words_of(node)
+    } else {
+      String::new()
+    };
+    found.push(NoteBlock {
+      block: attr(node, BLOCK_ATTR).unwrap_or_default().to_owned(),
+      kind: kind(node).to_owned(),
+      depth,
+      text,
+    });
+    depth + 1
+  } else {
+    depth
+  };
+  for child in nodes {
+    blocks_of(child, inner, found);
+  }
+}
 
 /// Why a change of blocks does not land.
 #[derive(Clone, Debug, PartialEq, Eq)]

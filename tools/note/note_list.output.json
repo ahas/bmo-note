@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ListOut",
+  "description": "What `note_list` answers.",
+  "type": "object",
+  "properties": {
+    "after": {
+      "description": "Where `more` is true, what the next page is asked with as `after`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Listed"
+      }
+    },
+    "more": {
+      "description": "Whether more notes stand behind these.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "items",
+    "more"
+  ],
+  "$defs": {
+    "Access": {
+      "description": "What a caller holds of a note: the note's own account, or a member's share (`docs/design.md`, 「Who\nowns a note, and who it is shared with」).",
+      "type": "string",
+      "enum": [
+        "owner",
+        "edit",
+        "read"
+      ]
+    },
+    "Listed": {
+      "description": "A note as a list answers it: its metadata and the reference every other entry names it by.",
+      "type": "object",
+      "properties": {
+        "access": {
+          "description": "What the caller holds of the note.",
+          "$ref": "#/$defs/Access"
+        },
+        "changedAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "deletedAt": {
+          "description": "Epoch ms of the move to the trash; null while the note lives.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "folder": {
+          "description": "The owner's folder the note stands in; none where it stands in none, and always none to a member.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "icon": {
+          "description": "The note's icon, one emoji; empty where it has none.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "owner": {
+          "description": "The account key the note belongs to.",
+          "type": "string"
+        },
+        "ref": {
+          "description": "`<owner>:<id>`, what `note_read` and the writing entries take as `note`.",
+          "type": "string"
+        },
+        "size": {
+          "description": "The stored document's size, in bytes.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "title": {
+          "description": "May be empty; the screen names an empty one by its own word.",
+          "type": "string"
+        },
+        "version": {
+          "description": "A whole number from 1, held up on each save.",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "owner",
+        "title",
+        "version",
+        "createdAt",
+        "changedAt",
+        "size",
+        "access",
+        "icon",
+        "ref"
+      ]
+    }
+  }
+}

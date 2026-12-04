@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_folders input",
+  "description": "`note_folders`: the person's own folders.",
+  "type": "object",
+  "additionalProperties": false
+}

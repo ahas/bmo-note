@@ -1,6 +1,6 @@
 //! The `bmo-note` command: `serve` answers the routes until it is told to stop; `health` ends 0 only
 //! where the service its settings name answers ready; `console-reach` prints how a console reaches the
-//! service.
+//! service; `tool` answers one call of the hosted tool read from its input.
 
 use std::process::ExitCode;
 
@@ -23,6 +23,8 @@ enum Verb {
   Health,
   /// Prints how a console reaches the service, as one JSON object, for a deployment's console probe.
   ConsoleReach,
+  /// Answers one call of the hosted tool, read from the standard input as the tool host hands it.
+  Tool,
 }
 
 async fn health(settings: &Settings) -> Result<(), String> {
@@ -51,6 +53,17 @@ async fn health(settings: &Settings) -> Result<(), String> {
 #[tokio::main]
 async fn main() -> ExitCode {
   let Command { verb } = Command::parse();
+  // The hosted tool reads the deployment's settings from the data root its call's record names, so it is
+  // answered before the settings the service and the command are started with are read.
+  if let Verb::Tool = verb {
+    let mut input = String::new();
+    if let Err(why) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input) {
+      eprintln!("bmo-note: the call could not be read: {why}");
+      return ExitCode::FAILURE;
+    }
+    println!("{}", bmo_note::tool::answer(&input).await);
+    return ExitCode::SUCCESS;
+  }
   let ended = match Settings::load() {
     Err(why) => Err(why),
     Ok(settings) => match verb {
@@ -60,6 +73,7 @@ async fn main() -> ExitCode {
         println!("{}", bmo_note::console::reach(&settings));
         Ok(())
       }
+      Verb::Tool => Ok(()),
     },
   };
   match ended {

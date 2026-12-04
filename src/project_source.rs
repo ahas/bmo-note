@@ -18,7 +18,7 @@ use crate::api::{Answer, credential, query};
 use crate::app::App;
 use crate::doc::{derived, parsed};
 use crate::error::ApiError;
-use crate::model::now_ms;
+use crate::model::{note_reference as reference, now_ms, reference_parts as parts};
 use crate::search::{index_query, indexed, terms};
 use crate::store::{Search, Views};
 use crate::wire::ListOrder;
@@ -56,15 +56,6 @@ fn reader(app: &App, headers: &HeaderMap) -> Answer<String> {
     .filter(|key| !key.is_empty() && key.chars().count() <= 200)
     .map(str::to_owned)
     .ok_or_else(ApiError::no_owner)
-}
-
-/// A note's reference as a project keeps it: its owner's account and its id, `<owner>:<id>`.
-fn reference(owner: &str, id: &str) -> String {
-  format!("{owner}:{id}")
-}
-
-fn parts(reference: &str) -> Option<(&str, &str)> {
-  reference.split_once(':').filter(|(owner, id)| !owner.is_empty() && !id.is_empty())
 }
 
 /// The console path that opens a note for the reader.

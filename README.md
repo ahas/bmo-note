@@ -18,7 +18,7 @@ it says, its links, its icon, a copy of it (`beside.rs`) — and the images it h
 threads (`comments.rs`); a note shared by link and with members (`sharing.rs`); each account's folders and its
 notes' places among them (`folders.rs`); each reader's own bookmarks and record of what was opened (`own.rs`); the search (`search.rs`); the stream the writes publish (`events.rs`); the console
 face the service serves, its manifest read through bmo-ui's own reading on the vendored release (`console.rs`);
-and the unit's own repository checks (`repository.rs`). The console bundle's check is `bun run check` inside
+the hosted tool's entries, called as the tool host calls them for two people over a stand-in receiver (`tool.rs`); and the unit's own repository checks (`repository.rs`). The console bundle's check is `bun run check` inside
 `client/`, which installs, typechecks, builds the bundle and runs its unit tests; its browser tests under
 `client/tests/browser/` run in the suite's browser lane.
 
@@ -31,6 +31,9 @@ and the unit's own repository checks (`repository.rs`). The console bundle's che
 | `deploy/` | The service's user unit, and the app declaration its deployment publishes |
 | `scripts/` | The application's removal from a machine, generated like the declarations |
 | `tests/` | The crate's one test harness and the stand-ins it runs over |
+| `tools/` | The hosted tool's manifest, its manual and each entry's schemas, written by `cargo run --example tool_schemas` |
+| `skills/` | The skill a session is handed with the first call of the hosted tool |
+| `examples/` | The writer of the hosted tool's schemas |
 | `docs/` | The canonical statements of what the service is and its boundary |
 
 At the root stand the Cargo manifest and lock, `bmo-app.toml` (the one manifest, whose generated readings are

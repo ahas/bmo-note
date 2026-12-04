@@ -20,6 +20,7 @@ pub mod search;
 pub mod settings;
 pub mod share;
 pub mod store;
+pub mod tool;
 pub mod wire;
 
 use std::sync::Arc;

@@ -76,6 +76,33 @@ pub enum CursorKey {
   Title(String),
 }
 
+/// A note's reference, as a project keeps it and the hosted tool names it: its owner's account and its id,
+/// `<owner>:<id>`. It names the note and never who reaches it: what a reader holds of it is the note's own
+/// sharing's to say.
+pub fn note_reference(owner: &str, id: &str) -> String {
+  format!("{owner}:{id}")
+}
+
+/// A reference's owner and id, where it reads: an id never holds a colon, so the last one parts them.
+pub fn reference_parts(reference: &str) -> Option<(&str, &str)> {
+  reference.rsplit_once(':').filter(|(owner, id)| !owner.is_empty() && !id.is_empty())
+}
+
+/// The cursor naming the page after the row `meta` in `order`, as `parse_list_cursor` reads it back: what a
+/// caller holding only the rows asks the next page with.
+pub fn list_cursor(order: ListOrder, meta: &crate::wire::NoteMeta, shared: bool) -> String {
+  let key = match order {
+    ListOrder::Changed => meta.changed_at.to_string(),
+    ListOrder::Created => meta.created_at.to_string(),
+    ListOrder::Title => base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(meta.title.as_bytes()),
+  };
+  if shared {
+    format!("{key}:{}:{}", meta.id, meta.owner)
+  } else {
+    format!("{key}:{}", meta.id)
+  }
+}
+
 /// The cursor an `after` query names for `order`, where it reads: `<key>:id`, and `:owner` after it in the
 /// shared view, the key a moment or, by title, the title's unpadded base64url. An owner key may itself hold
 /// colons; an id never does.

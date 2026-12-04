@@ -32,4 +32,5 @@ its JSON in the unit's own store, with its links and comment threads, and edited
 - Depend only on the shared crates this repository's manifests name and base libraries it is
   declared to take; other units through their documented APIs, over HTTP on the road the transport gives
   them. The note service calls agency, for the
-  Agent's asks, and the account service, for the people search (`docs/api.md`, 「Calls the note service makes」).
+  Agent's asks, and the account service, for the people search; its hosted tool calls the receiver, for whom a
+  call acts for, and the service (`docs/api.md`, 「Calls the note service makes」, 「The hosted tool」).

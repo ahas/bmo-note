@@ -2,7 +2,7 @@
 //! people search, the Agent's asks, what stands beside them, what their documents say, their comment
 //! threads, their sharing, the folders, the reader's own
 //! bookmarks and record of what was opened, the search, the stream the writes publish, the console face as a console
-//! finds it, and the repository's own checks.
+//! finds it, the hosted tool's entries, and the repository's own checks.
 
 mod agent;
 mod baseline;
@@ -25,3 +25,4 @@ mod road;
 mod search;
 mod sharing;
 mod support;
+mod tool;

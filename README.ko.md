@@ -15,7 +15,7 @@
 서비스가 문서에서 읽는 내용(`document.rs`), 노트 문서 곁에 있는 것 — 문서가 말하는 내용, 링크, 아이콘, 사본
 (`beside.rs`) — 과 노트가 가진 이미지(`blobs.rs`), 의견 스레드(`comments.rs`), 링크와 멤버로 공유한 노트
 (`sharing.rs`), 계정별 폴더와 그 안의 노트 위치(`folders.rs`), 각 사용자의 북마크와 최근 연 기록(`own.rs`), 검색(`search.rs`), 쓰기가 발행하는 스트림
-(`events.rs`), 서비스가 제공하는 콘솔 화면과 들여온 릴리스에서 bmo-ui 자체 읽기로 읽는 매니페스트(`console.rs`),
+(`events.rs`), 서비스가 제공하는 콘솔 화면과 들여온 릴리스에서 bmo-ui 자체 읽기로 읽는 매니페스트(`console.rs`), 도구 호스트가 부르는 방식대로 대역 수신기 위에서 두 사람으로 부르는 호스팅 도구 항목(`tool.rs`),
 그리고 유닛 자체의 저장소 검사(`repository.rs`)입니다. 콘솔 번들의 검사는 `client/` 안의 `bun run check`로,
 설치, 타입 검사, 번들 빌드, 단위 테스트를 실행합니다. `client/tests/browser/`의 브라우저 테스트는 스위트의 브라우저
 레인에서 실행됩니다.
@@ -29,6 +29,9 @@
 | `deploy/` | 서비스의 사용자 유닛과 배포가 게시하는 앱 선언 |
 | `scripts/` | 선언물과 함께 생성되는, 이 앱을 컴퓨터에서 제거하는 절차 |
 | `tests/` | 크레이트의 유일한 테스트 하네스와 그 하네스가 쓰는 대역 |
+| `tools/` | 호스팅 도구의 매니페스트, 매뉴얼, 항목별 스키마. 스키마는 `cargo run --example tool_schemas`가 씀 |
+| `skills/` | 호스팅 도구를 처음 부를 때 세션에 건네지는 스킬 |
+| `examples/` | 호스팅 도구의 스키마를 쓰는 프로그램 |
 | `docs/` | 서비스가 무엇인지와 그 경계를 정한 기준 문서 |
 
 루트에는 Cargo 매니페스트와 잠금 파일, `bmo-app.toml`(단 하나의 선언; `testbed.toml`, `install.toml`, `deploy/`의 유닛과 `scripts/remove.sh`는 여기서 생성된다), `rustfmt.toml`, `settings.toml`(바이너리에 내장된 기본값),

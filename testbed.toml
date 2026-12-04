@@ -16,6 +16,10 @@ setup = ["cd client && bun scripts/install.ts"]
 # The console bundle is a project of its own, its manifest and lockfile outside any package workspace.
 paths = ["client"]
 
+# The tool the service places on the tool host.
+[tools]
+dir = "tools"
+
 [check]
 # The sweeps that read the tree before anything runs.
 quick = ["layout", "dependencies", "cargo-profile", "shared-versions"]
@@ -61,6 +65,28 @@ set -eu
 bmo pocket app deploy/app.toml
 '''
 
+# The tool placed in its folder's .placed/, the folder the tool host reads: the executable
+# the release's bin/ holds, its manifest, its manual and the schemas beside it.
+[[deploy.step]]
+id = "place-note-tool"
+phase = "before-flip"
+command = '''
+set -eu
+rm -rf tools/note/.placed
+mkdir -p tools/note/.placed
+cp bin/bmo-note tools/note/tool.toml tools/note/manual.md tools/note/*.json tools/note/.placed/
+'''
+
+# The placed tool registered with the tool host under this service's name, carrying the
+# capability its entries ask for.
+[[deploy.step]]
+id = "register-note-tool"
+phase = "after-health"
+command = '''
+set -eu
+bmo pocket put tools/note/.placed --placed --service bmo-note --allow room.tools
+'''
+
 # This service's standing line in every agent's brain, declared once the service is up (the brain's
 # docs/boundary-api.md, 「Declarations and holders」); a machine with no brain passes.
 [[deploy.step]]
@@ -94,4 +120,4 @@ fi
 # The release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md): the binaries
 # and what the release keeps beside them.
 [artifact]
-keep = ["client/dist", "settings.toml"]
+keep = ["client/dist", "settings.toml", "skills"]
