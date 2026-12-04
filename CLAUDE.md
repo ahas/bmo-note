@@ -6,7 +6,8 @@ its JSON in the unit's own store, with its links and comment threads, and edited
 
 ## Rules
 
-- **`docs/` is canonical.** A change that would make a document wrong repairs the document first.
+- **A document is optional.** Where one is written, it states concise structural facts and goals only, as
+  "feature A works through B"; an existing one that says far more may be cut down to that.
 - **The service is the guard and the truth.** Every note belongs to the account of the `Owner-Key` the
   console relays; the service reads a note's TipTap JSON for its title, text and links, and the client
   alone writes it.
