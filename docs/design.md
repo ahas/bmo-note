@@ -623,8 +623,9 @@ search, links and comments, and shows the notes through a console bundle under i
   part of the note made with the service's hosted tool, run as the tool host runs it under a stand-in
   receiver, arriving in the open note without a reload, the bar saved and no band standing, then, with words
   the reader has not sent yet, both standing in the note and read back after a reload; and a note the hosted
-  tool makes standing in the open navigator without a reload, inside the screen, opened from its row, and
-  opened by the page of the link the tool makes. It keeps a picture of each.
+  tool makes standing in the open navigator without a reload, inside the screen, opened from its row, one of
+  its lines rewritten by the tool by its block id from the note's first version and taken in place, and opened
+  with that line by the page of the link the tool makes. It keeps a picture of each.
 
 ## Sharing on the screens
 

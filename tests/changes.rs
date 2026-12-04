@@ -179,6 +179,13 @@ async fn a_change_naming_what_the_note_does_not_hold_or_no_block_is_refused_whol
       "bad-doc",
     ),
     (
+      json!({ "op": "replace", "block": "a", "node": { "type": "paragraph", "content": [
+        { "type": "text", "text": "x", "marks": [{ "type": "sparkle" }] },
+      ] } }),
+      StatusCode::UNPROCESSABLE_ENTITY,
+      "bad-doc",
+    ),
+    (
       json!({ "op": "insert", "before": "a", "after": "b", "nodes": [paragraph("", "x")] }),
       StatusCode::UNPROCESSABLE_ENTITY,
       "bad-doc",

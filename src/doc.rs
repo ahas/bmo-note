@@ -36,6 +36,10 @@ const BLOCK_TYPES: [&str; 12] = [
 /// The parts of a table, which stand only inside the kind before them: a row in a table, a cell in a row.
 const TABLE_PARTS: [&str; 3] = ["tableRow", "tableHeader", "tableCell"];
 
+/// The marks the note's editor holds; text carrying any other opens as no document at all, and the next save would
+/// write that empty document over the note.
+const MARKS: [&str; 7] = ["link", "bold", "italic", "strike", "underline", "code", "comment"];
+
 /// The kinds that stand only inside one kind of parent, each with the parents it stands in; every other kind of a
 /// block stands anywhere but inside those parents, which hold their own kinds alone.
 const HELD_BY: [(&str, &[&str]); 5] = [
@@ -214,12 +218,18 @@ pub fn unfit_blocks(nodes: &[Value]) -> Option<String> {
     })
 }
 
-/// Refuses a node holding, at any depth, a kind the note's format does not hold.
+/// Refuses a node holding, at any depth, a kind or a mark the note's format does not hold.
 fn known_throughout(node: &Value) -> Result<(), ChangeRefusal> {
   let kind = kind(node);
   if !(BLOCK_TYPES.contains(&kind) || TABLE_PARTS.contains(&kind) || INLINE.contains(&kind)) {
     return Err(ChangeRefusal::BadNode(format!(
       "A node of type {kind:?} is none the note holds; a change brings the note's own kinds of block."
+    )));
+  }
+  let marks = node.get("marks").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+  if let Some(mark) = marks.iter().map(self::kind).find(|mark| !MARKS.contains(mark)) {
+    return Err(ChangeRefusal::BadNode(format!(
+      "A mark of type {mark:?} is none the note holds; text carries the note's own marks alone."
     )));
   }
   children(node).iter().try_for_each(known_throughout)

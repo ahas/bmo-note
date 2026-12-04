@@ -138,7 +138,9 @@ the change on the document it stores.
   `op` does not take is 400 `bad-request`.
 - **What a node is.** A block of the document's own format: an object with a string `type` that is neither
   `doc`, `title` nor a node of a line (`text`, `mention`, `hardBreak`), holding at any depth only the kinds the
-  note holds (its blocks, a table's rows and cells, and the nodes of a line), and put where its kind stands: a
+  note holds (its blocks, a table's rows and cells, and the nodes of a line) and only the marks the note's editor
+  holds (`link`, `bold`, `italic`, `strike`, `underline`, `code`, `comment`), since the editor opens a document
+  holding any other kind or mark as an empty one, and put where its kind stands: a
   list item inside a list of its kind and nothing else there, a row inside a table and a cell inside a row and
   nothing else there, and every other block anywhere else. Anything else is 422 `bad-doc`, naming the kind.
   A block id named anywhere in the tree is found there, a block inside a list or a table among them, and one

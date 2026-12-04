@@ -466,7 +466,7 @@ describe.skipIf(!ready).each(WIDTHS)("the note editor at $name", (width) => {
   );
 
   test(
-    "a note the hosted tool makes stands in the open screen's list without a reload, opens from it, and opens by the link the tool makes",
+    "a note the hosted tool makes stands in the open screen's list without a reload, opens from it, takes the tool's change of one line in place, and opens by the link the tool makes",
     async () => {
       const title = `Made by the tool at ${width.width}`;
       const page = await opened(width, "/note");
@@ -495,14 +495,30 @@ describe.skipIf(!ready).each(WIDTHS)("the note editor at $name", (width) => {
       await document(page).getByText("A line the tool wrote", { exact: true }).waitFor({ timeout: STANDING_MS });
       await saved(page);
 
+      // The tool rewrites that line by its block id from the note's first version, and the open note takes it.
+      const note = String(made.structured.ref);
+      const read = await stack!.tool("note_read", { note });
+      const line = (read.structured.blocks as { block: string }[])[0]!.block;
+      const changed = await stack!.tool("note_change", {
+        note,
+        version: 1,
+        changes: [{ op: "replace", block: line, node: { type: "paragraph", content: [{ type: "text", text: "A line the tool changed" }] } }]
+      });
+
+      expect(changed.isError).toBe(false);
+      await document(page).getByText("A line the tool changed", { exact: true }).waitFor({ timeout: STANDING_MS });
+      await saved(page);
+      expect(await page.getByRole("alert").count()).toBe(0);
+      await shot(page, width, "tool-changed");
+
       // The page the tool's link answers opens the note to whoever holds the console's address.
-      const link = await stack!.tool("note_link", { note: String(made.structured.ref) });
+      const link = await stack!.tool("note_link", { note });
 
       expect(link.isError).toBe(false);
 
       const holder = await opened(width, String(link.structured.page));
 
-      await holder.locator("[data-note-editor]").getByText("A line the tool wrote", { exact: true }).waitFor({ timeout: STANDING_MS });
+      await holder.locator("[data-note-editor]").getByText("A line the tool changed", { exact: true }).waitFor({ timeout: STANDING_MS });
       await shot(holder, width, "tool-link");
       await holder.context().close();
       await page.context().close();
