@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_restore input",
+  "description": "`note_restore`: the person's own note brought back from the trash.",
+  "type": "object",
+  "properties": {
+    "note": {
+      "description": "The note's reference, `<owner>:<id>`, as `note_list` with `view` `trash` answers it.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "note"
+  ]
+}

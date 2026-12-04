@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_members input",
+  "description": "`note_members`: who the person's own note is shared with.",
+  "type": "object",
+  "properties": {
+    "note": {
+      "description": "The note's reference, `<owner>:<id>`; the person's own note.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "note"
+  ]
+}

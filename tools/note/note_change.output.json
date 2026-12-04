@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChangeOut",
+  "description": "What `note_change` answers: the note as it now stands, and for each change the ids of the blocks it wrote.",
+  "type": "object",
+  "properties": {
+    "blocks": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "note": {
+      "$ref": "#/$defs/NoteMeta"
+    },
+    "ref": {
+      "description": "`<owner>:<id>`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "note",
+    "blocks",
+    "ref"
+  ],
+  "$defs": {
+    "Access": {
+      "description": "What a caller holds of a note: the note's own account, or a member's share (`docs/design.md`, 「Who\nowns a note, and who it is shared with」).",
+      "type": "string",
+      "enum": [
+        "owner",
+        "edit",
+        "read"
+      ]
+    },
+    "NoteMeta": {
+      "description": "A note as the list and the writes answer it, without its document.",
+      "type": "object",
+      "properties": {
+        "access": {
+          "description": "What the caller holds of the note.",
+          "$ref": "#/$defs/Access"
+        },
+        "changedAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "deletedAt": {
+          "description": "Epoch ms of the move to the trash; null while the note lives.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "folder": {
+          "description": "The owner's folder the note stands in; none where it stands in none, and always none to a member.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "icon": {
+          "description": "The note's icon, one emoji; empty where it has none.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "owner": {
+          "description": "The account key the note belongs to.",
+          "type": "string"
+        },
+        "size": {
+          "description": "The stored document's size, in bytes.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "title": {
+          "description": "May be empty; the screen names an empty one by its own word.",
+          "type": "string"
+        },
+        "version": {
+          "description": "A whole number from 1, held up on each save.",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "owner",
+        "title",
+        "version",
+        "createdAt",
+        "changedAt",
+        "size",
+        "access",
+        "icon"
+      ]
+    }
+  }
+}

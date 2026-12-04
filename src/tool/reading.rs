@@ -9,9 +9,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::showing::{block_line, folder_line, further, note_line};
-use super::{Answer, Calling, Entry, Schemas, schemas_of, written};
+use super::{Answer, Calling, Entry, Schemas, note_of, route, schemas_of, written};
 use crate::doc::blocks;
-use crate::model::{list_cursor, note_reference, reference_parts};
+use crate::model::{list_cursor, note_reference};
 use crate::wire::{Folder, ListOrder, Note, NoteBlock, NoteMeta, Page, SearchHit, SearchOrder};
 
 /// Which of the person's notes a list or a search reads.
@@ -39,12 +39,12 @@ impl View {
 
 /// A note as a list answers it: its metadata and the reference every other entry names it by.
 #[derive(Serialize, JsonSchema)]
-struct Listed {
+pub(super) struct Listed {
   #[serde(flatten)]
-  meta: NoteMeta,
+  pub(super) meta: NoteMeta,
   /// `<owner>:<id>`, what `note_read` and the writing entries take as `note`.
   #[serde(rename = "ref")]
-  reference: String,
+  pub(super) reference: String,
 }
 
 impl From<NoteMeta> for Listed {
@@ -281,14 +281,12 @@ impl Entry for NoteRead {
 
   async fn answer(&self, call: Calling) -> Result<Answer, String> {
     let ask: ReadAsk = call.ask()?;
-    let (owner, id) = reference_parts(&ask.note).ok_or_else(|| {
-      format!("{} is no note's reference: take the ref a list or a search answers", ask.note)
-    })?;
+    let (owner, id) = note_of(&ask.note)?;
     let mut query = vec![("owner", owner.to_owned())];
     if ask.trashed.unwrap_or(false) {
       query.push(("deleted", "true".to_owned()));
     }
-    let note: Note = call.service()?.get(&format!("/notes/{id}"), &query).await?;
+    let note: Note = call.service()?.get(&route(&["notes", id]), &query).await?;
     let found = blocks(&note.doc);
     let mut lines = vec![note_line(&note.meta)];
     lines.extend(found.iter().map(block_line));

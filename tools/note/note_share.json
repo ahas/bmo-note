@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_share input",
+  "description": "`note_share`: the person's own note shared with people.",
+  "type": "object",
+  "properties": {
+    "note": {
+      "description": "The note's reference, `<owner>:<id>`; the person's own note.",
+      "type": "string"
+    },
+    "permission": {
+      "description": "`read` or `edit`.",
+      "$ref": "#/$defs/Permission"
+    },
+    "users": {
+      "description": "1 to 100 account keys, each a `user` `note_people` answers; one already shared with is given `permission`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 100,
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "note",
+    "users",
+    "permission"
+  ],
+  "$defs": {
+    "Permission": {
+      "description": "The permission a member is given.",
+      "type": "string",
+      "enum": [
+        "read",
+        "edit"
+      ]
+    }
+  }
+}

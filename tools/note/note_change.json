@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_change input",
+  "description": "`note_change`: some blocks or the title of a note changed, against the version it was read at.",
+  "type": "object",
+  "properties": {
+    "changes": {
+      "description": "At most 200 changes, applied in order, each naming blocks by the ids `note_read` answered: `replace` a block\nwhole, `insert` blocks before or after one or at the end, `remove` one with everything inside it.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/BlockChange"
+      }
+    },
+    "note": {
+      "description": "The note's reference, `<owner>:<id>`, as a list, a search or a read answers it as `ref`.",
+      "type": "string"
+    },
+    "title": {
+      "description": "The title written into the note's title line.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "version": {
+      "description": "The version `note_read` answered; a note standing at any other version is refused and nothing is written.",
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "note",
+    "version"
+  ],
+  "$defs": {
+    "BlockChange": {
+      "description": "One change of a note's blocks, each block named by its id.",
+      "oneOf": [
+        {
+          "description": "The block named replaced whole by `node`, which keeps the block's id.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "node": true,
+            "op": {
+              "type": "string",
+              "const": "replace"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "block",
+            "node"
+          ]
+        },
+        {
+          "description": "`nodes` put in beside the block `before` or `after` names, as its siblings, or at the note's end where\nneither is named.",
+          "type": "object",
+          "properties": {
+            "after": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "before": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "nodes": {
+              "type": "array",
+              "items": true
+            },
+            "op": {
+              "type": "string",
+              "const": "insert"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "nodes"
+          ]
+        },
+        {
+          "description": "The block named taken out, with everything inside it.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "const": "remove"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "block"
+          ]
+        }
+      ]
+    }
+  }
+}

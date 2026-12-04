@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_make input",
+  "description": "`note_make`: a note of the person's own.",
+  "type": "object",
+  "properties": {
+    "folder": {
+      "description": "The person's folder the note is made in, as `note_folders` names it; the top where none is given.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "lines": {
+      "description": "Lines of plain words, each a paragraph, in order.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "default": null,
+      "items": {
+        "type": "string"
+      }
+    },
+    "nodes": {
+      "description": "Blocks of the note's own TipTap format, after the lines: a heading, a list, a table and the rest.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "default": null,
+      "items": true
+    },
+    "title": {
+      "description": "The note's title, one line of at most 300 characters; the first line of words stands for it where none is\ngiven.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "additionalProperties": false
+}

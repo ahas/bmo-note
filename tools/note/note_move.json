@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_move input",
+  "description": "`note_move`: the person's own note moved into a folder, or out of every folder.",
+  "type": "object",
+  "properties": {
+    "folder": {
+      "description": "The folder's id, as `note_folders` names it; left out, the note stands in no folder.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "note": {
+      "description": "The note's reference, `<owner>:<id>`; the person's own note, live or in the trash.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "note"
+  ]
+}

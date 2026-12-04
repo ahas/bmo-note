@@ -75,8 +75,8 @@ value = "{{token.note.console}}"
 [[memory]]
 key = "note.when"
 type = "tip"
-recall_condition = "a note the person keeps, or one shared with them: finding, searching or reading it"
-text = "Find and read the person's notes with bmo/note_search, bmo/note_list, bmo/note_read and bmo/note_folders, acting only on their own words."
+recall_condition = "a note the person keeps, or one shared with them: finding, reading, writing, changing, moving, deleting or sharing it"
+text = "Work the person's notes with bmo/note_search, bmo/note_list, bmo/note_read, bmo/note_folders, bmo/note_make, bmo/note_change, bmo/note_move, bmo/note_delete, bmo/note_restore, bmo/note_members, bmo/note_share, bmo/note_unshare, bmo/note_link, bmo/note_unlink and bmo/note_people, deleting or sharing only on their own word."
 
 # How the hosted tool's entries are used, handed to a session with the first call of any of them.
 [[skill]]

@@ -47,7 +47,7 @@ impl Access {
 }
 
 /// The permission a member is given.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Permission {
   Read,
@@ -78,7 +78,7 @@ impl Permission {
 }
 
 /// A note's share link (`docs/api.md`, 「Sharing」).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Link {
   pub token: String,
@@ -98,7 +98,7 @@ pub struct NewLink {
 }
 
 /// One account a note is shared with.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Member {
   /// The account key.
@@ -187,7 +187,7 @@ pub struct NoteChanges {
 }
 
 /// One change of a note's blocks, each block named by its id.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 pub enum BlockChange {
   /// The block named replaced whole by `node`, which keeps the block's id.
@@ -225,7 +225,7 @@ pub struct NoteBlock {
 
 /// A change of part of a note answered: the note as it now stands, and for each change in order the ids of
 /// the blocks it wrote.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteChanged {
   pub note: NoteMeta,
@@ -233,7 +233,7 @@ pub struct NoteChanged {
 }
 
 /// One person of the reader's directory, as the people search answers them (`docs/api.md`, 「People」).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Person {
   /// The account key a note is shared with.

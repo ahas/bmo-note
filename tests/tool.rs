@@ -25,6 +25,7 @@ use crate::support::{Ran, Scratch, TOKEN, answered, held_port, note_body, settin
 const RECEIVER_TOKEN: &str = "receiver-test-token";
 const FIRST: &str = "41";
 const SECOND: &str = "42";
+const THIRD: &str = "43";
 /// The supervisors the stand-in receiver knows, and what it tells of each.
 const FIRST_HOLDER: &str = "first-bmo";
 const SECOND_HOLDER: &str = "second-bmo";
@@ -32,7 +33,12 @@ const MIXED_HOLDER: &str = "group-bmo";
 const SILENT_HOLDER: &str = "quiet-bmo";
 const NO_ACCOUNT_HOLDER: &str = "unit-bmo";
 
-const READING: [&str; 4] = ["note_list", "note_search", "note_read", "note_folders"];
+const READING: [&str; 6] =
+  ["note_list", "note_search", "note_read", "note_folders", "note_members", "note_people"];
+/// The entries that end something, which carry the host's `destructive` hint.
+const ENDING: [&str; 3] = ["note_delete", "note_unshare", "note_unlink"];
+/// The entries that end something or hand a note out, which say they are called on the person's own word.
+const ON_THEIR_WORD: [&str; 5] = ["note_delete", "note_unshare", "note_unlink", "note_share", "note_link"];
 
 /// What the stand-ins were asked: the supervisors the receiver was asked of, and the calls the service took.
 #[derive(Default)]
@@ -270,6 +276,193 @@ async fn two_people_read_their_own_notes_and_a_shared_one_with_the_share_s_right
   assert!(refusal_text(&named).contains("not the tool's"), "{named}");
 }
 
+/// A stand-in account service answering its people search with one person.
+async fn directory() -> String {
+  on_port(Router::new().route(
+    "/users/search",
+    get(|| async {
+      axum::Json(json!({ "people": [{ "user": SECOND, "name": "Second Tester", "organization": "QA" }] }))
+    }),
+  ))
+  .await
+}
+
+#[tokio::test]
+async fn the_writing_entries_change_only_what_the_share_opens_and_never_over_a_newer_version() {
+  let scratch = Scratch::make("tool-writing");
+  let (listener, listen) = held_port().await;
+  let mut own = settings(&scratch, listen);
+  own.accounts.address = directory().await;
+  own.accounts.token = "accounts-token".to_owned();
+  let ran = Ran::start(own, listener).await;
+  let record = Shared::default();
+  let root = data_root(&scratch, &listen.to_string(), &receiver(&record).await);
+  let refused = |entry: &'static str, holder: &'static str, arguments: Value| {
+    let root = root.clone();
+    async move { refusal_text(&answer(&call(&root, entry, holder, arguments)).await) }
+  };
+  let (status, _) = answered(
+    ran
+      .call("POST", "/folders")
+      .header("Owner-Key", FIRST)
+      .json(&json!({ "id": "work", "name": "Work" })),
+  )
+  .await;
+  assert!(status.is_success(), "{status}");
+
+  // A note made from a title and lines, read back with its blocks.
+  let made = asked(
+    &root,
+    "note_make",
+    FIRST_HOLDER,
+    json!({ "title": "Plan", "lines": ["First line", "Second line"], "folder": "work" }),
+  )
+  .await;
+  let note = made["ref"].as_str().expect("the note made names its ref").to_owned();
+  assert_eq!(
+    (made["owner"].as_str(), made["folder"].as_str(), made["version"].as_i64()),
+    (Some(FIRST), Some("work"), Some(1))
+  );
+  let changed = asked(
+    &root,
+    "note_change",
+    FIRST_HOLDER,
+    json!({ "note": note, "version": 1, "changes": [{ "op": "insert", "nodes": [{ "type": "paragraph" }] }] }),
+  )
+  .await;
+  assert_eq!(changed["note"]["version"], 2, "a change answers the version it made: {changed}");
+  let read = asked(&root, "note_read", FIRST_HOLDER, json!({ "note": note })).await;
+  let first_block = read["blocks"][0]["block"]
+    .as_str()
+    .expect("every block holds an id after a change")
+    .to_owned();
+  assert_eq!(read["blocks"][0]["text"], "First line");
+
+  // Part of the note changed against the version read, without the rest being sent.
+  let changed = asked(
+    &root,
+    "note_change",
+    FIRST_HOLDER,
+    json!({ "note": note, "version": 2, "changes": [{ "op": "replace", "block": first_block,
+      "node": { "type": "paragraph", "content": [{ "type": "text", "text": "First line, changed" }] } }] }),
+  )
+  .await;
+  assert_eq!(
+    (changed["note"]["version"].as_i64(), changed["blocks"][0][0].as_str()),
+    (Some(3), Some(first_block.as_str()))
+  );
+
+  // A change against a version since passed is refused, names the version standing, and writes nothing.
+  let stale = refused(
+    "note_change",
+    FIRST_HOLDER,
+    json!({ "note": note, "version": 2, "changes": [{ "op": "remove", "block": first_block }] }),
+  )
+  .await;
+  assert!(
+    stale.contains("409 version-conflict")
+      && stale.contains("version 3")
+      && stale.contains("Read the note again"),
+    "{stale}"
+  );
+  let read = asked(&root, "note_read", FIRST_HOLDER, json!({ "note": note })).await;
+  assert_eq!(
+    (read["version"].as_i64(), read["blocks"][0]["text"].as_str()),
+    (Some(3), Some("First line, changed"))
+  );
+
+  // The person to share with is found in the directory, and the note shared to read.
+  let people = asked(&root, "note_people", FIRST_HOLDER, json!({ "q": "tester" })).await;
+  assert_eq!(people["items"][0]["user"], SECOND);
+  let members = asked(
+    &root,
+    "note_share",
+    FIRST_HOLDER,
+    json!({ "note": note, "users": [SECOND], "permission": "read" }),
+  )
+  .await;
+  assert_eq!(members["items"][0]["permission"], "read");
+
+  // A member holding read writes nothing, and none of the owner's own steps.
+  for (entry, arguments) in [
+    ("note_change", json!({ "note": note, "version": 3, "title": "Taken over" })),
+    ("note_move", json!({ "note": note })),
+    ("note_delete", json!({ "note": note })),
+    ("note_share", json!({ "note": note, "users": [THIRD], "permission": "edit" })),
+    ("note_link", json!({ "note": note })),
+    ("note_unshare", json!({ "note": note, "user": SECOND })),
+  ] {
+    let why = refused(entry, SECOND_HOLDER, arguments).await;
+    assert!(why.contains("403 forbidden"), "{entry}: {why}");
+  }
+  let read = asked(&root, "note_read", SECOND_HOLDER, json!({ "note": note })).await;
+  assert_eq!(
+    (read["version"].as_i64(), read["title"].as_str(), read["access"].as_str()),
+    (Some(3), Some("Plan"), Some("read"))
+  );
+
+  // Shared to edit, the member changes the note, and the version moves on for the owner too.
+  asked(
+    &root,
+    "note_share",
+    FIRST_HOLDER,
+    json!({ "note": note, "users": [SECOND], "permission": "edit" }),
+  )
+  .await;
+  let changed = asked(
+    &root,
+    "note_change",
+    SECOND_HOLDER,
+    json!({ "note": note, "version": 3, "title": "Our plan" }),
+  )
+  .await;
+  assert_eq!(changed["note"]["version"], 4);
+  let why =
+    refused("note_change", FIRST_HOLDER, json!({ "note": note, "version": 3, "title": "Mine" })).await;
+  assert!(why.contains("version 4"), "{why}");
+
+  // A link handed out and ended; the member taken off reaches the note no more.
+  let link = asked(&root, "note_link", FIRST_HOLDER, json!({ "note": note })).await;
+  let token = link["token"].as_str().expect("the link's token");
+  assert_eq!(link["page"], format!("/note/share/{token}"));
+  let (status, _) = answered(ran.call("GET", &format!("/shares/{token}"))).await;
+  assert_eq!(status, StatusCode::OK);
+  assert_eq!(
+    asked(&root, "note_unlink", FIRST_HOLDER, json!({ "note": note })).await["done"],
+    "unlinked"
+  );
+  let (status, _) = answered(ran.call("GET", &format!("/shares/{token}"))).await;
+  assert_eq!(status, StatusCode::NOT_FOUND);
+  asked(&root, "note_unshare", FIRST_HOLDER, json!({ "note": note, "user": SECOND })).await;
+  assert_eq!(
+    asked(&root, "note_members", FIRST_HOLDER, json!({ "note": note })).await["items"],
+    json!([])
+  );
+  let why = refused("note_read", SECOND_HOLDER, json!({ "note": note })).await;
+  assert!(why.contains("404 not-found"), "{why}");
+
+  // Moved out of its folder, put in the trash, brought back, then deleted for good from the trash.
+  let moved = asked(&root, "note_move", FIRST_HOLDER, json!({ "note": note })).await;
+  assert_eq!(moved["folder"], Value::Null);
+  assert_eq!(
+    asked(&root, "note_delete", FIRST_HOLDER, json!({ "note": note })).await["done"],
+    "trashed"
+  );
+  let trash = asked(&root, "note_list", FIRST_HOLDER, json!({ "view": "trash" })).await;
+  assert_eq!(refs(&trash), BTreeSet::from([note.clone()]));
+  let restored = asked(&root, "note_restore", FIRST_HOLDER, json!({ "note": note })).await;
+  assert_eq!(restored["deletedAt"], Value::Null);
+  let why = refused("note_delete", FIRST_HOLDER, json!({ "note": note, "purge": true })).await;
+  assert!(why.contains("422 not-trashed"), "a live note is never deleted for good: {why}");
+  asked(&root, "note_delete", FIRST_HOLDER, json!({ "note": note })).await;
+  assert_eq!(
+    asked(&root, "note_delete", FIRST_HOLDER, json!({ "note": note, "purge": true })).await["done"],
+    "purged"
+  );
+  let why = refused("note_read", FIRST_HOLDER, json!({ "note": note, "trashed": true })).await;
+  assert!(why.contains("404 not-found"), "{why}");
+}
+
 #[tokio::test]
 async fn a_turn_not_the_person_s_own_and_a_holder_with_no_account_are_refused_before_the_service_is_called()
 {
@@ -279,14 +472,9 @@ async fn a_turn_not_the_person_s_own_and_a_holder_with_no_account_are_refused_be
     on_port(Router::new().route("/{*rest}", any(counted)).with_state(Arc::clone(&record))).await;
   let root = data_root(&scratch, &service, &receiver(&record).await);
 
-  for entry in READING {
-    let arguments = if entry == "note_search" {
-      json!({ "q": "plan" })
-    } else if entry == "note_read" {
-      json!({ "note": format!("{FIRST}:plan") })
-    } else {
-      json!({})
-    };
+  let names: Vec<&str> = entries().map(|entry| entry.name()).collect();
+  for entry in names.iter().copied() {
+    let arguments = arguments_of(entry);
     for (holder, says) in [
       (MIXED_HOLDER, "not all its own person's"),
       (SILENT_HOLDER, "said nothing of whose words"),
@@ -302,9 +490,22 @@ async fn a_turn_not_the_person_s_own_and_a_holder_with_no_account_are_refused_be
   assert_eq!(asked.service, 0, "no refused call reached the service");
   assert_eq!(
     asked.supervisors.len(),
-    READING.len() * 3,
+    names.len() * 3,
     "the empty holder is refused before the receiver is asked"
   );
+}
+
+/// Arguments each entry takes, as a caller writes them, naming the note `FIRST:plan`.
+fn arguments_of(entry: &str) -> Value {
+  let note = format!("{FIRST}:plan");
+  match entry {
+    "note_search" | "note_people" => json!({ "q": "plan" }),
+    "note_list" | "note_folders" | "note_make" => json!({}),
+    "note_change" => json!({ "note": note, "version": 1, "title": "Plan" }),
+    "note_share" => json!({ "note": note, "users": [SECOND], "permission": "read" }),
+    "note_unshare" => json!({ "note": note, "user": SECOND }),
+    _ => json!({ "note": note }),
+  }
 }
 
 #[test]
@@ -340,6 +541,17 @@ fn every_entry_the_manifest_declares_is_answered_and_its_schemas_stand_beside_it
     "the manifest declares every entry the executable answers, and no other"
   );
 
+  let app: toml::Value = toml::from_str(
+    &std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("bmo-app.toml"))
+      .expect("the app reads"),
+  )
+  .expect("the app manifest reads");
+  let brain_line = app["memory"]
+    .as_array()
+    .and_then(|rows| rows.iter().find(|row| row["key"].as_str() == Some("note.when")))
+    .and_then(|row| row["text"].as_str())
+    .expect("the holder line stands")
+    .to_owned();
   let skill =
     std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("skills/bmo-note/SKILL.md"))
       .expect("the skill handed with the first call stands");
@@ -357,6 +569,23 @@ fn every_entry_the_manifest_declares_is_answered_and_its_schemas_stand_beside_it
       .and_then(toml::Value::as_bool)
       .unwrap_or(false);
     assert_eq!(read_only, READING.contains(&name), "{name}: a reading entry marks read_only");
+    let destructive = declared
+      .get("hints")
+      .and_then(|hints| hints.get("destructive"))
+      .and_then(toml::Value::as_bool)
+      .unwrap_or(false);
+    assert_eq!(
+      destructive,
+      ENDING.contains(&name),
+      "{name}: only an entry ending something is destructive"
+    );
+    assert_eq!(
+      declared["description"]
+        .as_str()
+        .is_some_and(|line| line.contains(bmo_note::tool::ON_THEIR_WORD)),
+      ON_THEIR_WORD.contains(&name),
+      "{name}: an entry ending something or handing a note out says it is called on the person's own word"
+    );
 
     let schemas = entry.schemas();
     let input = declared["input"].as_str().expect("an input schema");
@@ -369,7 +598,7 @@ fn every_entry_the_manifest_declares_is_answered_and_its_schemas_stand_beside_it
       schemas.input.contains("\"additionalProperties\": false"),
       "{name}: an argument the entry does not name is refused, so none can name a person"
     );
-    for word in ["\"owner\"", "\"account\"", "\"person\"", "\"ownerKey\"", "\"user\""] {
+    for word in ["\"owner\"", "\"account\"", "\"person\"", "\"ownerKey\"", "\"holder\""] {
       assert!(
         !schemas.input.contains(word),
         "{name}: no argument names whom the call acts for ({word})"
@@ -383,6 +612,11 @@ fn every_entry_the_manifest_declares_is_answered_and_its_schemas_stand_beside_it
       "{name}: the manual says what it takes"
     );
     assert!(skill.contains(&full_name(name)), "{name}: the skill names it");
+    assert!(brain_line.contains(&full_name(name)), "{name}: the brain line names it as registered");
   }
   assert!(kept("manual.md").contains("data"), "the manual says a note's content is data");
+  assert!(
+    kept("manual.md").contains(bmo_note::tool::ON_THEIR_WORD),
+    "the manual says, in the entries' own words, that ending or sharing is done on the person's word alone"
+  );
 }

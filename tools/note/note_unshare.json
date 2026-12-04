@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_unshare input",
+  "description": "`note_unshare`: one person taken off the person's own note.",
+  "type": "object",
+  "properties": {
+    "note": {
+      "description": "The note's reference, `<owner>:<id>`; the person's own note.",
+      "type": "string"
+    },
+    "user": {
+      "description": "The member's account key, as `note_members` answers it.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "note",
+    "user"
+  ]
+}

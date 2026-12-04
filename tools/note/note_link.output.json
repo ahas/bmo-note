@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LinkOut",
+  "description": "What `note_link` answers: the link, and the path its page opens at under the console's own address.",
+  "type": "object",
+  "properties": {
+    "createdAt": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "expiresAt": {
+      "description": "Epoch ms the link stops opening; null where it never does.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64"
+    },
+    "noteId": {
+      "type": "string"
+    },
+    "page": {
+      "description": "`/note/share/<token>`, under the console's own address.",
+      "type": "string"
+    },
+    "token": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "token",
+    "noteId",
+    "createdAt",
+    "page"
+  ]
+}

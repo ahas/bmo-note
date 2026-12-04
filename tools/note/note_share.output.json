@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MembersOut",
+  "description": "The members of a note as they now stand.",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Member"
+      }
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "$defs": {
+    "Member": {
+      "description": "One account a note is shared with.",
+      "type": "object",
+      "properties": {
+        "permission": {
+          "$ref": "#/$defs/Permission"
+        },
+        "sharedAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "user": {
+          "description": "The account key.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user",
+        "permission",
+        "sharedAt"
+      ]
+    },
+    "Permission": {
+      "description": "The permission a member is given.",
+      "type": "string",
+      "enum": [
+        "read",
+        "edit"
+      ]
+    }
+  }
+}

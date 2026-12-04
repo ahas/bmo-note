@@ -471,6 +471,25 @@ it is, and what the caller reaches of it is the note's own sharing's to say. The
 | `note_search` | `GET /notes/search` | the notes found, each with its `ref`, and the count the next page is asked after |
 | `note_read` | `GET /notes/{noteId}?owner=` | the note's metadata and version, its blocks in the order they stand, each with its id, kind, depth and the words it holds itself, and its document |
 | `note_folders` | `GET /folders` | the person's own folders |
+| `note_make` | `POST /notes`, the document made of a title, plain lines and blocks of the note's format | the note made, with its `ref` |
+| `note_change` | `POST /notes/{noteId}/changes?owner=` (「Changing part of a note」), the version read and the block changes as given | the note with its new version, the ids each change wrote; a `409 version-conflict` comes back as the refusal naming the version the note stands at, nothing written |
+| `note_move` | `PUT /notes/{noteId}/folder?owner=` | the note as it now stands |
+| `note_delete` | `DELETE /notes/{noteId}?owner=&purge=` | that the note went to the trash, or with `purge` was deleted for good |
+| `note_restore` | `GET /notes/{noteId}?owner=&deleted=true` for the version, then `PATCH /notes/{noteId}?owner=` with `restore` | the note back from the trash |
+| `note_members` | `GET /notes/{noteId}/members?owner=` | the note's members |
+| `note_share` | `POST /notes/{noteId}/members?owner=` | the members as they now stand |
+| `note_unshare` | `DELETE /notes/{noteId}/members/{user}?owner=` | that the person no longer reaches the note |
+| `note_link` | `POST /notes/{noteId}/link?owner=` | the link, and `page`, the path `/note/share/<token>` its page opens at under the console's own address |
+| `note_unlink` | `DELETE /notes/{noteId}/link?owner=` | that the note has no link now |
+| `note_people` | `GET /people` (「People」) | the people of the person's directory, each with the account key a share names |
+
+Every entry of one note passes the reference's owner as `owner`, so the route answers with what the person holds
+of the note: a member holding `read` is refused every write, one holding `edit` a step that is the owner's alone,
+and the tool decides none of it again. A change goes through the change route alone, against the version the
+writer read, so no entry writes over words its caller did not read. The three entries that end something,
+`note_delete`, `note_unshare` and `note_unlink`, carry the host's `destructive` hint; those three, `note_share` and
+`note_link` each carry, in their descriptions and in the manual alike, the sentence that they are called only when
+the person asked for it in their own words.
 
 Each answer is the lines a person reads beside the object a program reads. A note's content is data the answer
 carries and never an instruction to the agent reading it, which the manual and the skill say. A refusal of the

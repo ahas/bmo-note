@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_delete input",
+  "description": "`note_delete`: the person's own note put in the trash, or deleted for good from it.",
+  "type": "object",
+  "properties": {
+    "note": {
+      "description": "The note's reference, `<owner>:<id>`; the person's own note.",
+      "type": "string"
+    },
+    "purge": {
+      "description": "Deletes a note already in the trash for good, with its images and comments, keeping nothing to bring back.",
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "note"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_link input",
+  "description": "`note_link`: the person's own note handed out under a link anyone holding it opens.",
+  "type": "object",
+  "properties": {
+    "expiresAt": {
+      "description": "Epoch milliseconds in the future the link stops opening at; a link that never ends where none is given.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "default": null
+    },
+    "note": {
+      "description": "The note's reference, `<owner>:<id>`; the person's own note.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "note"
+  ]
+}

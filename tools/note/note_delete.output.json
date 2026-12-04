@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ended",
+  "description": "What an entry that ends something answers: which note, and what became of it.",
+  "type": "object",
+  "properties": {
+    "done": {
+      "description": "What was done: `trashed`, `purged`, `unshared` or `unlinked`.",
+      "type": "string"
+    },
+    "ref": {
+      "description": "`<owner>:<id>`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "ref",
+    "done"
+  ]
+}

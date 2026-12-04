@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PeopleOut",
+  "description": "What `note_people` answers.",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Person"
+      }
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "$defs": {
+    "Person": {
+      "description": "One person of the reader's directory, as the people search answers them (`docs/api.md`, 「People」).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "description": "The title as one line, empty where the directory answers none.",
+          "type": "string"
+        },
+        "unit": {
+          "description": "The organisation unit's name, empty where the directory answers none.",
+          "type": "string"
+        },
+        "user": {
+          "description": "The account key a note is shared with.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user",
+        "name",
+        "unit",
+        "title"
+      ]
+    }
+  }
+}

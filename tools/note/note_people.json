@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "note_people input",
+  "description": "`note_people`: the people of the person's own directory, whose account keys a share names.",
+  "type": "object",
+  "properties": {
+    "limit": {
+      "description": "1 to 50; 20 where none is given.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "default": null,
+      "maximum": 50,
+      "minimum": 1
+    },
+    "q": {
+      "description": "1 to 200 characters held in a person's name, unit, title or duty.",
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "q"
+  ]
+}
