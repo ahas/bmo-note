@@ -193,7 +193,24 @@ impl NoteService {
       .await
       .map_err(|why| format!("the note service could not be reached: {why}"))?;
     let status = response.status();
-    let answer: Value = response.json().await.unwrap_or(Value::Null);
+    let text = response
+      .text()
+      .await
+      .map_err(|why| format!("the note service's answer {status} could not be read: {why}"))?;
+    if status == reqwest::StatusCode::NO_CONTENT && text.is_empty() {
+      return serde_json::from_value(Value::Null).map_err(|why| {
+        format!("the note service answered 204 No Content, which this call cannot read: {why}")
+      });
+    }
+    let answer: Value = match serde_json::from_str(&text) {
+      Ok(answer) => answer,
+      Err(why) if status.is_success() => {
+        return Err(format!("the note service answered {status} with a body that does not read: {why}"));
+      }
+      Err(_) => {
+        return Err(format!("the note service answered {status} with a body that is not JSON: {text}"));
+      }
+    };
     if !status.is_success() {
       return Err(refused(status.as_u16(), &answer));
     }

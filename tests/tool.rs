@@ -652,3 +652,24 @@ fn every_entry_the_manifest_declares_is_answered_and_its_schemas_stand_beside_it
     "the manual says, in the entries' own words, that ending or sharing is done on the person's word alone"
   );
 }
+
+#[tokio::test]
+async fn a_body_of_the_service_that_does_not_read_is_said_with_its_status_and_never_taken_for_an_empty_answer()
+ {
+  let scratch = Scratch::make("tool-unreadable");
+  let record = Shared::default();
+  let service = on_port(
+    Router::new()
+      .route("/notes", get(|| async { (StatusCode::OK, "<html>not json</html>") }))
+      .route("/folders", get(|| async { (StatusCode::BAD_GATEWAY, "upstream is down") })),
+  )
+  .await;
+  let root = data_root(&scratch, &service, &receiver(&record).await);
+  let why = refusal_text(&answer(&call(&root, "note_list", FIRST_HOLDER, json!({}))).await);
+  assert!(why.contains("200 OK with a body that does not read"), "{why}");
+  let failed = refusal_text(&answer(&call(&root, "note_folders", FIRST_HOLDER, json!({}))).await);
+  assert!(
+    failed.contains("502 Bad Gateway with a body that is not JSON: upstream is down"),
+    "{failed}"
+  );
+}
