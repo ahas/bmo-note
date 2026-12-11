@@ -1,7 +1,8 @@
 // The dev host speaks to its screens with the bundle's own words and nothing else: vue-i18n stood up by
 // hand, the pack read from the bundle's i18n folder. The console keeps a full language pack of its own;
 // this host needs none beyond what the bundle shows. A browser may ask for Korean, Japanese or
-// Simplified Chinese by the dev host's own cookie.
+// Simplified Chinese by the dev host's own cookie; a cookie naming any other language is refused, and a
+// message a pack lacks shows as its key.
 
 import { createI18n } from "vue-i18n";
 
@@ -20,9 +21,12 @@ export default defineNuxtPlugin({
   name: "note-dev-i18n",
   enforce: "pre",
   setup(nuxtApp) {
-    const asked = useCookie<string | null>(LOCALE_COOKIE).value ?? "";
-    const locale = Object.hasOwn(MESSAGES, asked) ? asked : "en";
+    const asked = useCookie<string | null>(LOCALE_COOKIE).value;
 
-    nuxtApp.vueApp.use(createI18n({ legacy: false, globalInjection: true, locale, fallbackLocale: "en", messages: MESSAGES }));
+    if (asked !== null && asked !== undefined && !Object.hasOwn(MESSAGES, asked)) {
+      throw createError({ statusCode: 400, statusMessage: `the dev host has no language pack for ${asked}`, fatal: true });
+    }
+
+    nuxtApp.vueApp.use(createI18n({ legacy: false, globalInjection: true, locale: asked ?? "en", fallbackLocale: false, messages: MESSAGES }));
   }
 });

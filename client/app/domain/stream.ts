@@ -21,6 +21,28 @@ export const SAVED_KIND = `note.${"saved" satisfies (typeof STREAM_EVENTS)[numbe
 /** The kind a thread's change is published under. */
 export const COMMENTED_KIND = `note.${"commented" satisfies (typeof STREAM_EVENTS)[number]}`;
 
+/** The event a stream message carries; one that does not read is an Error naming the service, its kind and its `lastEventId`. */
+export function readEvent(service: string, message: Pick<MessageEvent<string>, "type" | "data" | "lastEventId">): NoteStreamEvent {
+  const unread = (why: string, cause?: unknown): Error =>
+    new Error(`the ${service} stream sent an event that does not read: kind ${message.type}, lastEventId ${message.lastEventId}: ${why}`, { cause });
+
+  if (!(STREAM_KINDS as readonly string[]).includes(message.type)) throw unread("the kind is none the screen listens for");
+
+  let envelope: unknown;
+
+  try {
+    envelope = JSON.parse(message.data);
+  } catch (why) {
+    throw unread("its body is not JSON", why);
+  }
+
+  const data = envelope !== null && typeof envelope === "object" ? (envelope as { data?: unknown }).data : undefined;
+
+  if (data === null || typeof data !== "object" || Array.isArray(data)) throw unread("its `data` is not an object");
+
+  return { kind: message.type, data: data as NoteStreamEvent["data"] };
+}
+
 // How long a stream the service refused waits before it is opened afresh.
 const REOPEN_MS = 3_000;
 
@@ -31,13 +53,7 @@ export function useNoteStream(service: string, onEvent: (event: NoteStreamEvent)
   let standing = false;
 
   function read(message: MessageEvent<string>): void {
-    try {
-      const envelope = JSON.parse(message.data) as { kind?: string; data?: unknown };
-
-      onEvent({ kind: (envelope.kind ?? message.type) as string, data: envelope.data as NoteStreamEvent["data"] } as NoteStreamEvent);
-    } catch {
-      // An event that does not read is passed over; the next one says where things stand.
-    }
+    onEvent(readEvent(service, message));
   }
 
   function open(): void {

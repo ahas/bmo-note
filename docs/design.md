@@ -274,7 +274,8 @@ search, links and comments, and shows the notes through a console bundle under i
   carrying the turns does, so nothing is kept past it.
 - The panel is named for the talk alone, with no subtitle under its name. Docked, it stands at a
   width the reader drags at its leading edge or steps with the arrow keys, between its bounds, and the
-  width is kept in that browser. The reader writes in the console's chat prompt.
+  width is kept in that browser; where none is kept, or the browser keeps nothing, it stands at 320 pixels.
+  The reader writes in the console's chat prompt.
 - **The talk reads the note as rows,** in the note's line grammar, the screen's own protocol: one line a block
   — a list item, a to-do item and each paragraph of a quote counting as one — in the order they stand, a
   deeper block two spaces further in, its kind told by the mark the line opens with (headings of every level,
@@ -320,7 +321,8 @@ search, links and comments, and shows the notes through a console bundle under i
 ## Agent
 
 - **The Agent acts on a passage:** the blocks the selection covers, the block under the caret where nothing is
-  selected, or the whole note where the editor holds neither. It is reached from the selection toolbar the
+  selected, or the whole note where the editor holds neither (the caret in the title, or a selection that covers
+  no block). It is reached from the selection toolbar the
   editor floats over a selection and from the format bar's own Agent key, both opening the one menu under the
   passage — the shape of Nuxt UI's editor AI pattern, a menu of set actions and a line of one's own words over
   the words chosen. Its keys and its menu are named Agent in every language.
@@ -415,6 +417,16 @@ search, links and comments, and shows the notes through a console bundle under i
   note asks for the member role and an owner key on every call the screens make, and names no other service
   under `calls`: the bundle calls its own service alone, the talk panel and the Agent among it, and reads the
   console's people directory for the share dialog's members and the comments' authors. `docs/api.md`, 「Console」, names the rest of what the note chooses.
+- **A name the screens cannot read says so.** An account the directory answers no name for, cannot be asked or
+  does not offer a directory for is drawn as `Unknown person ({key})` with its key; a directory that could not
+  be read is said once in the console's message pill, as are a page of notes, a link search and a list of
+  recently opened notes that could not be read and an image that could not be added, each saying what failed. An
+  event the stream sends that does not read is an error naming the service, its kind and its last event id,
+  never one passed over, and a link span the dialog does not offer is refused. A document with no title node is
+  titled by its first line as the service titles it, and is refused where its body is written back from the
+  talk. The dev host's relay answers 500 naming the note service's address and token where either is not set,
+  404 for any other service, and refuses a language it has no pack for, and its screens show a message a pack
+  lacks as its key.
 - **The bundle builds its editor into itself.** The console shares Nuxt UI's components with every bundle,
   each resolved to the console's own copy, but the editor's components carry the TipTap and ProseMirror
   modules with them, and the editor's own extensions — the title node, the comment mark, the note link,
@@ -454,7 +466,9 @@ search, links and comments, and shows the notes through a console bundle under i
     reader's own notes, as their folder tree; and the notes shared with the reader. The two last carry a sort
     key at their head's trailing end, bmo-ui's one select (bmo-ui's `docs/components.md`, 「Choosing a
     value」) of last edited (the default), title and created, each kept in that browser with whether each
-    section is folded; the own section's head carries the new folder key before it.
+    section is folded; the own section's head carries the new folder key before it. Where nothing is kept, or
+    the browser keeps nothing, no section stands folded, both sort by last edited, no folder is unfolded and no
+    note is at full width, and a choice made then holds for the page alone.
   - **The own section is a tree, not a list walked one level at a time.** The navigator stands beside the open
     note to choose from, so every level a reader unfolded stays in sight at once and there is no `..` row to
     climb back by; this is the owner's own choice for the notes screen. Its folders stand first, by name, each

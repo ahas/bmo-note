@@ -2,22 +2,24 @@
 // development credential and a reader, the headers the console would set on every call. The reader is the
 // one the browser names with the dev host's reader cookie, else the fixed development one, so a browser
 // test can act as each account a note is shared between. The bundle's manifest names no other service under
-// `calls`, so the relay carries the note service alone. Nothing of a deployment's tokens stands here; the values
-// come from the environment the host runs with.
+// `calls`, so the relay carries the note service alone and answers 404 for any other. Nothing of a deployment's
+// tokens stands here; the values come from the environment the host runs with, and a relay started without the
+// note service's address and token answers 500 naming them.
 
 /** The cookie a browser names the reader by; the dev host's own, never the console's. */
 const READER_COOKIE = "bmo-dev-reader";
 
-const SERVICES: Record<string, { address: string; token: string }> = {
-  note: {
-    address: process.env.BMO_DEV_NOTE_ADDRESS ?? "http://127.0.0.1:13199",
-    token: process.env.BMO_DEV_NOTE_TOKEN ?? ""
-  }
-};
+const ADDRESS = process.env.BMO_DEV_NOTE_ADDRESS;
+const TOKEN = process.env.BMO_DEV_NOTE_TOKEN;
 
 export default defineEventHandler(async (event) => {
-  const asked = /^\/proxy\/([^/]+)/.exec(event.path)?.[1] ?? "note";
-  const service = SERVICES[asked] ?? SERVICES.note!;
+  const asked = /^\/proxy\/([^/]+)/.exec(event.path)?.[1];
+
+  if (asked !== "note") throw createError({ statusCode: 404, statusMessage: `the dev relay carries no service named ${asked ?? "(none)"}` });
+
+  if (!ADDRESS || !TOKEN) throw createError({ statusCode: 500, statusMessage: "BMO_DEV_NOTE_ADDRESS and BMO_DEV_NOTE_TOKEN must both be set for the dev relay" });
+
+  const service = { address: ADDRESS, token: TOKEN };
   const rest = event.path.replace(/^\/proxy\/[^/]+/, "");
   const response = await fetch(`${service.address}${rest}`, {
     method: event.method,

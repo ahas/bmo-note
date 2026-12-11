@@ -2,7 +2,7 @@
 // line of words the blocks hold, cut to what the service stores — the same reading the service makes of the
 // document as it saves it, so the page head, the talk and the navigator name the note as the list will.
 
-import { rowsOfDoc, titleNode, wordsOf } from "./rows";
+import { rowsOfDoc, titleNodeOf, wordsOf } from "./rows";
 
 import type { DocNode } from "./rows";
 
@@ -16,7 +16,8 @@ function oneLine(words: string): string {
 
 /** The title the list shows for this document. */
 export function titleOf(doc: DocNode): string {
-  const own = oneLine(wordsOf(titleNode(doc)));
+  const title = titleNodeOf(doc);
+  const own = title === undefined ? "" : oneLine(wordsOf(title));
 
   if (own !== "") return Array.from(own).slice(0, TITLE_MAX).join("");
 

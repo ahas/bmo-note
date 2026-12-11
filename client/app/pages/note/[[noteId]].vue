@@ -47,8 +47,11 @@ const route = useRoute();
 const router = useRouter();
 const island = useIsland((key: string) => i18n.t(key));
 const api = createNoteApi(<T>(path: string, options?: Parameters<Call>[1]) => relayCall<T>(SERVICE, path, options as RelayOptions));
-const board = useNavigator(api, SERVICE);
-const { people, nameOf } = useOwnerNames();
+const board = useNavigator(api, SERVICE, (key) => island.say({ tone: "error", title: i18n.t(key) }));
+const { people, nameOf } = useOwnerNames(
+  (key) => i18n.t("note.label.unknown_person", { key }),
+  (key) => island.say({ tone: "error", title: i18n.t(key) })
+);
 const narrow = useNarrow();
 
 // The console's bar, where it offers one: it names the screen, so this one draws no bar of its own.

@@ -15,6 +15,10 @@ const paragraph = (...content: DocNode[]): DocNode => (content.length === 0 ? { 
 const text = (words: string): DocNode => ({ type: "text", text: words });
 
 describe("titleOf", () => {
+  test("a document with no title node is titled by its first line", () => {
+    expect(titleOf({ type: "doc", content: [paragraph(text("Only line"))] })).toBe("Only line");
+  });
+
   test("the title node wins, laid on one line", () => {
     expect(titleOf(doc("  Budget\t 2027 ", paragraph(text("first line"))))).toBe("Budget 2027");
   });

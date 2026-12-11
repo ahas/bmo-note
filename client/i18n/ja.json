@@ -69,7 +69,8 @@
       "selection_bar": "選択ツールバー",
       "agent": "Agent",
       "line_gone": "削除された行",
-      "line_of": "{title} · {line}"
+      "line_of": "{title} · {line}",
+      "unknown_person": "不明な人 ({key})"
     },
     "mark": {
       "bold": "太字",
@@ -157,7 +158,10 @@
       "folder_failed": "フォルダーを変更できませんでした。",
       "too_deep": "フォルダーは8階層まで作成できます。",
       "folder_cycle": "フォルダーをその中のフォルダーへ移動することはできません。",
-      "bookmark_failed": "ブックマークを変更できませんでした。"
+      "bookmark_failed": "ブックマークを変更できませんでした。",
+      "people_read_failed": "人物一覧を読み込めなかったため、名前が分からない人がいます。",
+      "link_search_failed": "リンクするノートを検索できませんでした。",
+      "section_more_failed": "ノートをこれ以上読み込めませんでした。"
     },
     "agent": {
       "key": "Agent",
@@ -230,7 +234,8 @@
       "span": "編集日",
       "move": "移動",
       "open": "開く",
-      "new_tab": "新しいタブで開く"
+      "new_tab": "新しいタブで開く",
+      "recent_failed": "最近開いたノートを読み込めませんでした。"
     },
     "block": {
       "copy": "コピー",

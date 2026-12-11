@@ -75,6 +75,7 @@ const found = shallowRef<FoundNote[]>([]);
 const more = ref(false);
 const searching = ref(false);
 const failed = ref(false);
+const recentFailed = ref(false);
 // The finding the rows standing were found for; rows of an older one are not shown as the newer one's.
 const answered = ref<string | null>(null);
 
@@ -84,8 +85,10 @@ let resting: ReturnType<typeof setTimeout> | null = null;
 async function readRecent(): Promise<void> {
   try {
     recent.value = await props.api.recent(RECENT_SHOWN);
+    recentFailed.value = false;
   } catch {
     recent.value = [];
+    recentFailed.value = true;
   }
 }
 
@@ -210,10 +213,14 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
 });
 
 const empty = computed(() => {
-  if (!typing.value || searching.value) return "";
+  if (!typing.value) return recentFailed.value ? i18n.t("note.search.recent_failed") : "";
+
+  if (searching.value) return "";
 
   return failed.value ? i18n.t("note.search.failed") : i18n.t("note.search.none");
 });
+
+const emptyFails = computed(() => (typing.value ? failed.value : recentFailed.value));
 
 const sortChoices = computed(() => SEARCH_SORTS.map((sort) => ({ label: i18n.t(`note.sort.${sort}`), value: sort })));
 
@@ -360,7 +367,7 @@ const nextFailure = computed(() => (nextPages.failure.value === null ? "" : fail
         </template>
 
         <template #empty>
-          <p v-if="empty !== ''" class="px-4 py-6 text-center text-sm" :class="failed ? 'text-error' : 'text-muted'">{{ empty }}</p>
+          <p v-if="empty !== ''" class="px-4 py-6 text-center text-sm" :class="emptyFails ? 'text-error' : 'text-muted'">{{ empty }}</p>
           <span v-else />
         </template>
 

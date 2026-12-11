@@ -66,6 +66,16 @@ describe("rowsOfDoc", () => {
   });
 });
 
+describe("a document with no title node", () => {
+  const untitled: DocNode = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "words" }] }] };
+
+  test("is refused where its body is written back, naming the missing node", () => {
+    expect(() => titleNode(untitled)).toThrow("the note's document holds no title node");
+    expect(() => patchedDoc(untitled, [{ at: 0, del: 0, insert: ["more"] }])).toThrow("holds no title node");
+    expect(() => rewrittenDoc(untitled, ["words"])).toThrow("holds no title node");
+  });
+});
+
 describe("patchedDoc", () => {
   test("a run written from the answer becomes plain words of its kind, the rows around it standing as they were", () => {
     const next = patchedDoc(doc, [{ at: 2, del: 1, insert: ["- butter", "- jam"] }]);

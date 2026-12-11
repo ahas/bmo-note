@@ -69,7 +69,8 @@
       "selection_bar": "选中工具栏",
       "agent": "Agent",
       "line_gone": "已删除的行",
-      "line_of": "{title} · {line}"
+      "line_of": "{title} · {line}",
+      "unknown_person": "未知的人 ({key})"
     },
     "mark": {
       "bold": "粗体",
@@ -157,7 +158,10 @@
       "folder_failed": "无法更改文件夹。",
       "too_deep": "文件夹最多可嵌套八层。",
       "folder_cycle": "不能将文件夹移动到其内部的文件夹中。",
-      "bookmark_failed": "无法更改书签。"
+      "bookmark_failed": "无法更改书签。",
+      "people_read_failed": "无法读取人员目录,部分名字未知。",
+      "link_search_failed": "无法搜索要链接的笔记。",
+      "section_more_failed": "无法读取更多笔记。"
     },
     "agent": {
       "key": "Agent",
@@ -230,7 +234,8 @@
       "span": "编辑时间",
       "move": "移动",
       "open": "打开",
-      "new_tab": "在新标签页中打开"
+      "new_tab": "在新标签页中打开",
+      "recent_failed": "无法读取最近打开的笔记。"
     },
     "block": {
       "copy": "复制",

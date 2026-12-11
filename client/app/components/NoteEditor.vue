@@ -334,7 +334,10 @@ watch(linkTerm, async (term) => {
 
     if (asked === linkAsked) linkItems.value = found.filter((one) => !(one.id === props.noteId));
   } catch {
-    if (asked === linkAsked) linkItems.value = [];
+    if (asked === linkAsked) {
+      linkItems.value = [];
+      island.say({ tone: "error", title: i18n.t("note.error.link_search_failed") });
+    }
   }
 });
 

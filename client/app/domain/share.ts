@@ -57,9 +57,11 @@ export function linkRoad(api: NoteApi, id: string, now: () => number = Date.now)
       return link === null ? null : dialogLink(link);
     },
     make: async (span) => {
-      const ms = LINK_SPANS.find((one) => one.value === span)?.ms ?? null;
+      const offered = LINK_SPANS.find((one) => one.value === span);
 
-      return dialogLink(await api.makeLink(id, ms === null ? null : now() + ms));
+      if (offered === undefined) throw new Error(`the link span ${span} is none the dialog offers`);
+
+      return dialogLink(await api.makeLink(id, offered.ms === null ? null : now() + offered.ms));
     },
     remove: () => api.endLink(id)
   };

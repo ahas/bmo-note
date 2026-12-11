@@ -263,9 +263,18 @@ function build(rows: DocRow[], start: number, indent: number): [DocNode[], numbe
   return [out, at];
 }
 
-/** The title node a document holds, or an empty one. */
+/** The title node a document holds, none where it holds none. */
+export function titleNodeOf(doc: DocNode): DocNode | undefined {
+  return (doc.content ?? []).find((node) => node.type === "title");
+}
+
+/** The title node a document holds; a document that holds none is no document of the editor's format. */
 export function titleNode(doc: DocNode): DocNode {
-  return (doc.content ?? []).find((node) => node.type === "title") ?? { type: "title" };
+  const title = titleNodeOf(doc);
+
+  if (title === undefined) throw new Error("the note's document holds no title node");
+
+  return title;
 }
 
 /** A row built from one of the answer's lines: no node of its own. */

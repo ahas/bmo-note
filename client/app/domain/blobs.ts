@@ -22,8 +22,11 @@ export interface BlobSource {
 
 /** Why an image did not stand: past the cap, or refused on the way. */
 export class ImageRefused extends Error {
-  constructor(readonly tooLarge: boolean) {
-    super(tooLarge ? "the image is past the store's cap" : "the note service refused the image");
+  constructor(
+    readonly tooLarge: boolean,
+    why = tooLarge ? "the image is past the store's cap" : "the note service refused the image"
+  ) {
+    super(why);
   }
 }
 
@@ -45,9 +48,11 @@ function blobSource(address: (blobId: string) => string, readonly: boolean): Blo
         credentials: "same-origin",
         headers: { "content-type": file.type || "application/octet-stream" },
         body: file
-      }).catch(() => null);
+      }).catch((cause: unknown) => {
+        throw new ImageRefused(false, `the note service could not be reached: ${cause instanceof Error ? cause.message : String(cause)}`);
+      });
 
-      if (answer === null || !answer.ok) throw new ImageRefused(answer?.status === 413);
+      if (!answer.ok) throw new ImageRefused(answer.status === 413, `the note service answered ${answer.status} to the image`);
 
       return id;
     }

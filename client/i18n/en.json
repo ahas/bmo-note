@@ -69,7 +69,8 @@
       "selection_bar": "Selection",
       "agent": "Agent",
       "line_gone": "Deleted line",
-      "line_of": "{title} · {line}"
+      "line_of": "{title} · {line}",
+      "unknown_person": "Unknown person ({key})"
     },
     "mark": {
       "bold": "Bold",
@@ -157,7 +158,10 @@
       "folder_failed": "Couldn't change the folder.",
       "too_deep": "Folders go up to eight levels deep.",
       "folder_cycle": "A folder can't move into a folder inside it.",
-      "bookmark_failed": "Couldn't change the bookmark."
+      "bookmark_failed": "Couldn't change the bookmark.",
+      "people_read_failed": "The people directory could not be read, so some names are unknown.",
+      "link_search_failed": "The notes could not be searched for a link.",
+      "section_more_failed": "More notes could not be read."
     },
     "agent": {
       "key": "Agent",
@@ -230,7 +234,8 @@
       "span": "Edited",
       "move": "Move",
       "open": "Open",
-      "new_tab": "Open in a new tab"
+      "new_tab": "Open in a new tab",
+      "recent_failed": "The recently opened notes could not be read."
     },
     "block": {
       "copy": "Copy",

@@ -34,7 +34,8 @@ function emptySection(): SectionRows {
   return { rows: [], more: false, stand: "loading", appending: false };
 }
 
-export function useNavigator(api: NoteApi, service: string) {
+/** `said` is told, as a word of the pack, what a read the board makes beside its sections could not do. */
+export function useNavigator(api: NoteApi, service: string, said: (key: string) => void) {
   const prefs = ref<NavigatorPrefs>(readPrefs());
   const sections = reactive<Record<Paged, SectionRows>>({ mine: emptySection(), shared: emptySection() });
   const bookmarks = ref<NoteBookmark[]>([]);
@@ -182,7 +183,7 @@ export function useNavigator(api: NoteApi, service: string) {
       board.more = page.more;
 
     } catch {
-      // The rows standing stay; the next sight of the end asks again.
+      said("note.error.section_more_failed");
     } finally {
       board.appending = false;
     }

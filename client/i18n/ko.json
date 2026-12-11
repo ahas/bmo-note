@@ -69,7 +69,8 @@
       "selection_bar": "선택 툴바",
       "agent": "Agent",
       "line_gone": "삭제된 줄",
-      "line_of": "{title} · {line}"
+      "line_of": "{title} · {line}",
+      "unknown_person": "알 수 없는 사람 ({key})"
     },
     "mark": {
       "bold": "굵게",
@@ -157,7 +158,10 @@
       "folder_failed": "폴더를 바꾸지 못했습니다.",
       "too_deep": "폴더는 8단계까지 만들 수 있습니다.",
       "folder_cycle": "폴더를 그 안의 폴더로 옮길 수 없습니다.",
-      "bookmark_failed": "북마크를 바꾸지 못했습니다."
+      "bookmark_failed": "북마크를 바꾸지 못했습니다.",
+      "people_read_failed": "사람 목록을 읽지 못해 이름을 알 수 없는 사람이 있습니다.",
+      "link_search_failed": "링크할 노트를 찾지 못했습니다.",
+      "section_more_failed": "노트를 더 읽지 못했습니다."
     },
     "agent": {
       "key": "Agent",
@@ -230,7 +234,8 @@
       "span": "수정 날짜",
       "move": "이동",
       "open": "열기",
-      "new_tab": "새 탭에서 열기"
+      "new_tab": "새 탭에서 열기",
+      "recent_failed": "최근에 연 노트를 읽지 못했습니다."
     },
     "block": {
       "copy": "복사",

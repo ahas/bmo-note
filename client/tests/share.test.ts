@@ -76,6 +76,14 @@ describe("the link road", () => {
     expect(await road.read()).toBeNull();
     expect((await road.make("forever")).expiresAt).toBeNull();
   });
+
+  test("refuses a span the dialog does not offer and makes no link for it", async () => {
+    const { api, made } = standIn();
+    const road = linkRoad(api, "n1", () => NOW);
+
+    await expect(road.make("90d")).rejects.toThrow("the link span 90d is none the dialog offers");
+    expect(made).toEqual([]);
+  });
 });
 
 describe("the member road", () => {
