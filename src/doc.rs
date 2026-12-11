@@ -358,10 +358,23 @@ pub fn is_document(doc: &Value) -> bool {
       .is_some_and(|nodes| nodes.iter().all(|node| node.get("type").and_then(Value::as_str).is_some()))
 }
 
-/// The document stored bytes hold, where they hold one of this format.
-pub fn parsed(bytes: &[u8]) -> Option<Value> {
-  let doc: Value = serde_json::from_slice(bytes).ok()?;
-  is_document(&doc).then_some(doc)
+/// The document stored bytes hold, where they hold one of this format; otherwise why they do not.
+pub fn parsed(bytes: &[u8]) -> Result<Value, String> {
+  let doc: Value =
+    serde_json::from_slice(bytes).map_err(|why| format!("the bytes are not JSON ({why})."))?;
+  if is_document(&doc) {
+    Ok(doc)
+  } else {
+    Err("the JSON is not a TipTap document.".to_owned())
+  }
+}
+
+/// The sentence saying a note's stored document does not read, with why.
+pub fn unread(note: &str, why: &str) -> String {
+  format!(
+    "The stored document of note {note} does not read: {why} A document of the earlier editor is the \
+     migration's to convert."
+  )
 }
 
 /// What a document says: its title, its plain text and its links.

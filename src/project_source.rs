@@ -14,9 +14,9 @@ use bmo_console_face::OWNER_KEY_HEADER;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::api::{Answer, credential, query};
+use crate::api::{Answer, credential, query, stored_doc};
 use crate::app::App;
-use crate::doc::{derived, parsed};
+use crate::doc::derived;
 use crate::error::ApiError;
 use crate::model::{note_reference as reference, now_ms, reference_parts as parts};
 use crate::search::{index_query, indexed, terms};
@@ -193,7 +193,7 @@ async fn read(
   };
   let (owner, id) = parts(&given.reference).ok_or_else(refused)?;
   let row = readable(&app, &reader, owner, id)?.ok_or_else(refused)?;
-  let doc = parsed(&row.doc).ok_or_else(|| ApiError::failed("The note's document does not read."))?;
+  let doc = stored_doc(id, &row.doc)?;
   let words = derived(&doc);
   let whole = format!("# {}\n\n{}", words.title, words.text);
   let truncated = whole.chars().count() > READ_MAX;

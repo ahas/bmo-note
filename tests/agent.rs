@@ -39,6 +39,8 @@ struct Held {
   agents: Vec<Value>,
   supervisors: Vec<Value>,
   account_of_slot: Option<Option<String>>,
+  /// The part of an answer the stand-in leaves out: `items` of the role's agents, or the `state` of a slot.
+  lacks: Option<&'static str>,
 }
 
 impl Held {
@@ -76,6 +78,7 @@ async fn agency(State(held): State<Shared>, request: Request) -> Response {
   });
   let route = path.split('?').next().unwrap_or_default().to_owned();
   let answer = match (method.as_str(), route.as_str()) {
+    ("GET", "/role-agents") if held.lacks == Some("items") => json!({ "agents": held.agents }),
     ("GET", "/role-agents") => json!({ "items": held.agents }),
     ("POST", "/role-agents") => {
       held.agents.push(body.clone());
@@ -92,7 +95,10 @@ async fn agency(State(held): State<Shared>, request: Request) -> Response {
     ("POST", "/slot-requests") => {
       let asked_by = body["askedBy"].as_str().unwrap_or_default().to_owned();
       let account = held.account_of_slot.clone().unwrap_or_else(|| held.stands_under(&asked_by));
-      json!({ "token": "slot-1", "state": "waiting", "account": account })
+      match held.lacks {
+        Some("state") => json!({ "token": "slot-1", "account": account }),
+        _ => json!({ "token": "slot-1", "state": "waiting", "account": account }),
+      }
     }
     ("PATCH", "/slot-requests/slot-1") => json!({ "state": "active", "request": { "token": "slot-1" } }),
     ("DELETE", "/slot-requests") => {
@@ -499,6 +505,25 @@ async fn no_agency_named_answers_no_agent_and_a_slot_of_another_account_is_given
   assert_eq!(made.last().map(|call| call.method.as_str()), Some("DELETE"));
 }
 
+#[tokio::test]
+async fn an_agency_answer_that_lacks_what_the_ask_needs_is_unanswered_naming_it_and_given_back() {
+  for (lacks, said) in [("items", "no list of items"), ("state", "no state")] {
+    let (_scratch, ran, held) = ground(lacks, true).await;
+    held.lock().unwrap().lacks = Some(lacks);
+    let (status, answer) =
+      answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&passage())).await;
+    assert_eq!(
+      (status, &answer["code"]),
+      (StatusCode::BAD_GATEWAY, &json!("unanswered")),
+      "{lacks}: {answer}"
+    );
+    let error = answer["error"].as_str().expect("an error sentence");
+    assert!(error.contains(said), "{lacks}: the sentence names what is missing: {error}");
+    let made = made(&held);
+    assert!(made.iter().all(|call| call.path != "/sessions"), "{lacks}: no session ran");
+  }
+}
+
 fn round(lines: &[&str], instruction: &str, talk: &str) -> Value {
   json!({ "mode": "note", "lines": lines, "instruction": instruction, "turns": [], "talk": talk })
 }
@@ -576,6 +601,33 @@ async fn a_talks_next_round_goes_on_in_the_session_its_last_round_answered_on() 
   .await;
   assert_eq!(status, StatusCode::OK);
   assert!(last_round(&held).0.get("continues").is_none(), "a talk is the reader's own");
+}
+
+#[tokio::test]
+async fn two_administrators_asking_under_a_units_supervisor_hold_talks_of_their_own() {
+  let (_scratch, ran, held) = ground_under("unit-talk", true, BUREAU).await;
+  register(&held, filed(BUREAU, None, Some(4)));
+  let ask = |reader: &str, path: &str| {
+    answered(ran.as_reader("POST", path, reader, "administrator").json(&round(
+      &["The line"],
+      "Make it better",
+      "talk-1",
+    )))
+  };
+
+  let (status, _) = ask(OWNER, "/notes/n1/agent").await;
+  assert_eq!(status, StatusCode::OK);
+  assert!(last_round(&held).0.get("continues").is_none());
+  let (status, _) = ask(OWNER, "/notes/n1/agent").await;
+  assert_eq!(status, StatusCode::OK);
+  assert_eq!(last_round(&held).0["continues"], json!(HARNESS_SESSION), "the same reader goes on");
+
+  let (status, _) = ask(EDITOR, &format!("/notes/n1/agent?owner={OWNER}")).await;
+  assert_eq!(status, StatusCode::OK);
+  assert!(
+    last_round(&held).0.get("continues").is_none(),
+    "another administrator under the same supervisor is not given this reader's session"
+  );
 }
 
 #[tokio::test]

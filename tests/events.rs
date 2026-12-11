@@ -430,3 +430,20 @@ async fn a_keyed_read_asks_whether_the_person_owns_their_own_realm() {
   assert!(accounts.checked.lock().expect("the record").contains(&own), "and then asked");
   accounts.task.abort();
 }
+
+#[tokio::test]
+async fn a_last_event_id_that_is_no_event_number_is_refused() {
+  let accounts = relations(true).await;
+  let (_scratch, ran) = running_with("bad-resume", &accounts.address).await;
+  for given in ["latest", "12x"] {
+    let (status, refusal) = answered(
+      ran
+        .as_reader("GET", "/events", "1", "member")
+        .header("accept", "application/json")
+        .header("last-event-id", given),
+    )
+    .await;
+    assert_eq!((status, &refusal["code"]), (StatusCode::BAD_REQUEST, &json!("bad-request")), "{given}");
+  }
+  accounts.task.abort();
+}

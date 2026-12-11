@@ -57,5 +57,5 @@ fn a_shape_other_than_a_document_is_refused() {
     checked(&json!({ "type": "doc", "content": [] }), 10).map_err(|error| error.code),
     Err("too-large".to_owned())
   );
-  assert!(parsed(&[0x01, 0x02]).is_none(), "the earlier editor's bytes are no document");
+  assert!(parsed(&[0x01, 0x02]).is_err(), "the earlier editor's bytes are no document");
 }

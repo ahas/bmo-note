@@ -272,3 +272,31 @@ async fn a_share_link_opens_the_words_without_their_comment_marks() {
   let (_, own) = answered(ran.as_reader("GET", "/notes/n1", OWNER, "member")).await;
   assert_eq!(own["doc"], doc_with(Some("t1")), "the note's own read keeps them");
 }
+
+#[tokio::test]
+async fn a_stored_document_that_does_not_read_fails_the_read_and_the_threads_naming_the_note() {
+  let (scratch, ran) = ground("corrupt").await;
+  let store = rusqlite::Connection::open(scratch.join("note.db")).expect("the store opens");
+  store
+    .execute("UPDATE notes SET doc = ?1 WHERE id = 'n1'", [b"{not json".to_vec()])
+    .expect("the document is spoiled");
+
+  for (route, what) in [(path("", false), "threads"), ("/notes/n1".to_owned(), "read")] {
+    let (status, failure) = answered(ran.as_reader("GET", &route, OWNER, "member")).await;
+    assert_eq!(
+      (status, &failure["code"]),
+      (StatusCode::INTERNAL_SERVER_ERROR, &json!("failed")),
+      "{what}"
+    );
+    let error = failure["error"].as_str().expect("an error sentence");
+    assert!(error.contains("note n1") && error.contains("not JSON"), "{what}: {error}");
+  }
+  let (status, failure) = answered(
+    ran
+      .as_reader("POST", &path("", false), OWNER, "member")
+      .json(&json!({ "id": "t1", "quote": "marked", "body": "A word" })),
+  )
+  .await;
+  assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+  assert!(failure["error"].as_str().is_some_and(|error| error.contains("note n1")));
+}

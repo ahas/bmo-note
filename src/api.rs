@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 
 use crate::app::App;
 use crate::comments;
-use crate::doc::{ChangeRefusal, changed, checked, derived, parsed, titled, without_comments};
+use crate::doc::{ChangeRefusal, changed, checked, derived, parsed, titled, unread, without_comments};
 use crate::error::ApiError;
 use crate::events::Record;
 use crate::model::{
@@ -243,11 +243,13 @@ pub(crate) fn reach(app: &App, headers: &HeaderMap, owner: Option<String>, note:
 }
 
 /// The accounts an event of `owner`'s note `note` reaches: the owner and whoever it is shared with.
-pub(crate) fn audience(app: &App, owner: &str, note: &str) -> Vec<String> {
-  let members = app.store.members(owner, note).unwrap_or_default();
-  std::iter::once(owner.to_owned())
-    .chain(members.into_iter().map(|member| member.user))
-    .collect()
+pub(crate) fn audience(app: &App, owner: &str, note: &str) -> Answer<Vec<String>> {
+  let members = app.store.members(owner, note).map_err(ApiError::failed)?;
+  Ok(
+    std::iter::once(owner.to_owned())
+      .chain(members.into_iter().map(|member| member.user))
+      .collect(),
+  )
 }
 
 /// A note's event published to `audience`.
@@ -322,12 +324,8 @@ async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer<Json<
 
 /// The document a stored note holds, as a read answers it; a document of another format is the
 /// migration's to convert, and no screen can open it.
-pub(crate) fn stored_doc(bytes: &[u8]) -> Answer<serde_json::Value> {
-  parsed(bytes).ok_or_else(|| {
-    ApiError::failed(
-      "The note holds a document of the earlier editor, which the migration has not converted.",
-    )
-  })
+pub(crate) fn stored_doc(note: &str, bytes: &[u8]) -> Answer<serde_json::Value> {
+  parsed(bytes).map_err(|why| ApiError::failed(unread(note, &why)))
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -442,7 +440,7 @@ async fn read_note(
       .map_err(ApiError::failed)?;
   }
   Ok(Json(Note {
-    doc: stored_doc(&row.doc)?,
+    doc: stored_doc(&id, &row.doc)?,
     meta: reach.held(row.meta),
   }))
 }
@@ -470,17 +468,17 @@ async fn save_note(
     None => None,
   };
   let at = now_ms();
+  let audience = audience(&app, &reach.owner, &id)?;
   let written = doc.as_ref().map(|(bytes, said)| (bytes.as_slice(), said));
   let saved = app
     .store
     .save(&reach.owner, &id, written, given.version, restore, at)
     .map_err(ApiError::failed)?;
-  let published =
-    |kind: &str| publish_note(&app, kind, &reach.owner, &id, audience(&app, &reach.owner, &id));
+  let published = |kind: &str| publish_note(&app, kind, &reach.owner, &id, audience.clone());
   match saved {
     Saved::Unchanged(meta) => Ok(json_answer(StatusCode::OK, reach.held(meta))),
     Saved::Saved(meta) => {
-      publish_saved(&app, &reach.owner, &id, meta.version, audience(&app, &reach.owner, &id));
+      publish_saved(&app, &reach.owner, &id, meta.version, audience);
       Ok(json_answer(StatusCode::OK, reach.held(meta)))
     }
     Saved::Restored(meta) => {
@@ -525,22 +523,25 @@ async fn change_note(
   if given.version != stored.meta.version {
     return Ok(conflict_answer(&reach, stored.meta));
   }
-  let (doc, blocks) = changed(&stored_doc(&stored.doc)?, title.as_deref(), &given.changes, &mut fresh_id)
-    .map_err(|refusal| match refusal {
-    ChangeRefusal::NoBlock(block) => ApiError::no_block(&block),
-    ChangeRefusal::BadNode(why) => ApiError::bad_doc(why),
-  })?;
+  let (doc, blocks) =
+    changed(&stored_doc(&id, &stored.doc)?, title.as_deref(), &given.changes, &mut fresh_id).map_err(
+      |refusal| match refusal {
+        ChangeRefusal::NoBlock(block) => ApiError::no_block(&block),
+        ChangeRefusal::BadNode(why) => ApiError::bad_doc(why),
+      },
+    )?;
   let written = checked(&doc, app.settings.notes.max_doc_bytes)?;
   let said = derived(&doc);
   // The stored version is the one the change was laid on: a save landing between the read and this write holds
   // it up, and the write is then refused as from behind.
+  let audience = audience(&app, &reach.owner, &id)?;
   let saved = app
     .store
     .save(&reach.owner, &id, Some((&written, &said)), stored.meta.version, false, now_ms())
     .map_err(ApiError::failed)?;
   match saved {
     Saved::Saved(meta) => {
-      publish_saved(&app, &reach.owner, &id, meta.version, audience(&app, &reach.owner, &id));
+      publish_saved(&app, &reach.owner, &id, meta.version, audience);
       let answer = NoteChanged {
         note: reach.held(meta),
         blocks,
@@ -567,7 +568,7 @@ async fn delete_note(
   let owner = reach.owner;
   if purge.unwrap_or(false) {
     // Whoever the note was shared with hears of its going, before the purge takes the shares.
-    let audience = audience(&app, &owner, &id);
+    let audience = audience(&app, &owner, &id)?;
     let purged = app.store.purge(&owner, &id).map_err(ApiError::failed)?;
     if !purged {
       return Err(match app.store.meta(&owner, &id, Some(false)).map_err(ApiError::failed)? {
@@ -578,10 +579,11 @@ async fn delete_note(
     publish_note(&app, "note.purged", &owner, &id, audience);
     return Ok(StatusCode::NO_CONTENT.into_response());
   }
+  let audience = audience(&app, &owner, &id)?;
   let trashed = app.store.trash(&owner, &id, now_ms()).map_err(ApiError::failed)?;
   match trashed {
     Some(_) => {
-      publish_note(&app, "note.trashed", &owner, &id, audience(&app, &owner, &id));
+      publish_note(&app, "note.trashed", &owner, &id, audience);
       Ok(StatusCode::NO_CONTENT.into_response())
     }
     // Already in the trash: the note stands where the call would have moved it.
@@ -625,9 +627,10 @@ async fn write_icon(
   reach.writes()?;
   let given: NoteIcon = body(&bytes)?;
   let icon = clean_icon(&given.icon)?;
+  let audience = audience(&app, &reach.owner, &id)?;
   let written = app.store.set_icon(&reach.owner, &id, &icon).map_err(ApiError::failed)?;
   if let Written::Done(meta) = &written {
-    publish_saved(&app, &reach.owner, &id, meta.version, audience(&app, &reach.owner, &id));
+    publish_saved(&app, &reach.owner, &id, meta.version, audience);
   }
   written_answer(&reach, &id, written)
 }
@@ -658,7 +661,7 @@ async fn duplicate_note(
     .ok_or_else(|| ApiError::not_found(format!("No note {id} stands live.")))?;
   // The copy is the source's document under the copy's title, its comment marks taken off: a copy
   // carries no threads.
-  let doc = titled(&without_comments(&stored_doc(&source.doc)?), &title);
+  let doc = titled(&without_comments(&stored_doc(&id, &source.doc)?), &title);
   let bytes = serde_json::to_vec(&doc).map_err(|why| ApiError::failed(why.to_string()))?;
   let copied = app
     .store
@@ -761,11 +764,27 @@ pub(crate) fn json_answer(status: StatusCode, value: impl serde::Serialize) -> R
 // ---------------------------------------------------------------------------------------------------------
 // The events the note service publishes
 
-fn sent(event: &StreamEvent) -> Sent {
-  Sent::default()
-    .event(event.kind.clone())
-    .id(event.id.to_string())
-    .data(serde_json::to_string(&event).unwrap_or_default())
+fn sent(event: &StreamEvent) -> Option<Sent> {
+  match serde_json::to_string(event) {
+    Ok(data) => Some(Sent::default().event(event.kind.clone()).id(event.id.to_string()).data(data)),
+    Err(why) => {
+      eprintln!("bmo-note: event {} ({}) could not be written to a stream: {why}", event.id, event.kind);
+      None
+    }
+  }
+}
+
+fn resume_point(headers: &HeaderMap) -> Answer<Option<i64>> {
+  let Some(given) = headers.get("last-event-id").filter(|value| !value.as_bytes().trim_ascii().is_empty())
+  else {
+    return Ok(None);
+  };
+  given
+    .to_str()
+    .ok()
+    .and_then(|text| text.trim().parse::<i64>().ok())
+    .map(Some)
+    .ok_or_else(|| ApiError::bad_request("Last-Event-ID is the number of the last event read."))
 }
 
 fn visible(caller: &Caller, service: bool, record: &Record) -> bool {
@@ -780,7 +799,7 @@ async fn events(
   let given = query(given)?;
   let caller = stream_caller(&app, &headers).await?;
   let service = caller.service;
-  let resumed = header_text(&headers, "last-event-id").and_then(|id| id.parse::<i64>().ok());
+  let resumed = resume_point(&headers)?;
   let after = resumed.or(given.after);
   let kinds: Option<Vec<String>> = given
     .kinds
@@ -836,7 +855,7 @@ async fn events(
   let stream = backlog
     .chain(live)
     .filter(move |record| std::future::ready(keep(record)))
-    .map(|record| Ok::<_, Infallible>(sent(&record.event)))
+    .filter_map(|record| std::future::ready(sent(&record.event).map(Ok::<_, Infallible>)))
     .take_until(app.events.stopped());
   Ok(Sse::new(stream).keep_alive(KeepAlive::new().interval(KEEP_OPEN)).into_response())
 }

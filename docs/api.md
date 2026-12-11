@@ -3,8 +3,8 @@
 Every route bmo-note answers, the events it publishes, and the calls it makes. The wire format is the
 platform's (bmo-chat `docs/conventions.md`): camelCase keys, times in epoch milliseconds, ids as
 strings, a failure a non-2xx status with `code` (kebab-case) and `error` (an English sentence), a list
-`{items, more}` read with `after` and `limit`. A note document travels as a JSON object in the `doc`
-field: the ProseMirror JSON of one TipTap document, a `doc` node holding a `title` node and the note's
+`{items, more}` read with `after` and `limit`; on the note list and the event page `limit` is 1 to 200, 50 where none is
+given. A note document travels as a JSON object in the `doc` field: the ProseMirror JSON of one TipTap document, a `doc` node holding a `title` node and the note's
 blocks (`docs/design.md`, 「What a note is」).
 
 ## The control port
@@ -40,7 +40,8 @@ key refuses is 403 `forbidden`.
 The service is ready once its store is open and every stored document is of the editor's format; while
 any note still holds a document the earlier editor wrote, it answers `ready` false with a `reason`
 naming how many, until the migration has converted them (`docs/design.md`, 「What a note is」). Agency, which the
-Agent asks (「Agent」), is no part of its readiness: an ask answers for itself.
+Agent asks (「Agent」), is no part of its readiness: an ask answers for itself. A call that reads a stored document that
+does not read answers 500 `failed`, the `error` naming the note.
 
 ## Notes
 
@@ -229,7 +230,8 @@ the change on the document it stores.
   keeps; the service keeps them in its memory alone.
 - **Refusals.** 503 `no-agent` where no agency is named, its token cannot be read, or the supervisor the settings
   name for an administrator's ask is filed under neither an account nor an organisation unit; 502 `unanswered`
-  where agency refused a step, could not be reached, or the turn ended with no answer, the `error` naming why.
+  where agency refused a step, could not be reached, answered a body that does not read or a slot with no state or a
+  role with no list of agents, or the turn ended with no answer, the `error` naming why.
 
 ### Folders
 
@@ -549,7 +551,8 @@ which the console's routes refuse. A deployment's console probe runs it (bmo-tes
 ## Events the note service publishes
 
 `GET /events` is a server-sent stream in the platform's shape (`after` or `Last-Event-ID`, `kinds`;
-the same events as a page to `Accept: application/json`, with `after` and `limit`): `note.saved`,
+the same events as a page to `Accept: application/json`, with `after` and `limit`; a `Last-Event-ID` that is not an
+event number is 400 `bad-request`): `note.saved`,
 `note.trashed`, `note.restored` and `note.purged`, each carrying `noteId` and `owner`, and `note.saved`
 `version` too, the version the note stands at after the save, its icon set or its copy made; `note.shared` and
 `note.unshared`, carrying `noteId`, `owner` and `member`, the shared one `permission` too;
@@ -629,13 +632,14 @@ The settings are read at start in layers, each overriding the one before: the de
 binary (the repository's `settings.toml`); then `settings.toml` and `settings.local.toml` in the
 settings folder, the one `BMO_NOTE_SETTINGS` names, else the folder above the one holding the binary (a
 deployment's root, where `settings.local.toml` links to the data root's `env/note.toml`); then
-`BMO_NOTE_<TABLE>__<KEY>` in the environment.
+`BMO_NOTE_<TABLE>__<KEY>` in the environment. Where neither `BMO_NOTE_SETTINGS` nor the binary's own place names a
+settings folder, the start stops, saying `no settings folder`.
 
 | Table | Key | What it is |
 |---|---|---|
 | `server` | `listen` | where the service answers, `host:port` |
 | `server` | `token` | the service token; an empty one lets no caller in |
-| `server` | `data_root` | the data root; under it the store's folder stands where the store path is relative |
+| `server` | `data_root` | the data root; under it the store's folder stands where the store path is relative. Empty, it is `.local/share/bmo/data` under the home; with no home either the start stops, saying `no data root` |
 | `console` | `token` | the console credential; empty, the console reaches nothing |
 | `console` | `folder` | the console bundle's built folder (`client/dist` where none is set; a relative one read from where the process starts) |
 | `store` | `path` | the SQLite file; a relative one is read under the data root's `note/` folder |

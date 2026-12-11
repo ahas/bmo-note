@@ -235,7 +235,7 @@ async fn shared_note(
   let (row, expires_at) = opened(&app, &headers, &token)?;
   Ok(Json(SharedNote {
     // A link opens the note's words, never its comments.
-    doc: without_comments(&stored_doc(&row.doc)?),
+    doc: without_comments(&stored_doc(&row.meta.id, &row.doc)?),
     id: row.meta.id,
     title: row.meta.title,
     changed_at: row.meta.changed_at,

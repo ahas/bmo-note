@@ -177,18 +177,23 @@ pub struct Talk {
   pub used: Instant,
 }
 
-/// Whose talk over which note: the asker's account (empty where its supervisor stands under an organisation
-/// unit), the note's owner and id, and the talk's own name.
-type TalkKey = (String, String, String, String);
+/// Whose talk over which note: the reader's account and the supervisor the ask stands under, the note's owner and
+/// id, and the talk's own name.
+type TalkKey = (String, String, String, String, String);
 
 /// The talks whose session the service keeps, in its memory alone (`docs/api.md`, 「Agent」).
 #[derive(Default)]
 pub struct Talks(Mutex<HashMap<TalkKey, Talk>>);
 
 impl Talks {
+  /// The kept talks, locked. A lock a panic poisoned stops the call: the talks may stand half written.
+  fn locked(&self) -> std::sync::MutexGuard<'_, HashMap<TalkKey, Talk>> {
+    self.0.lock().expect("the kept talks are unreadable: a call panicked holding them")
+  }
+
   /// The talk's session where one is kept and not idle past its life; an idle one is dropped.
   fn kept(&self, key: &TalkKey) -> Option<Talk> {
-    let mut talks = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut talks = self.locked();
     talks.retain(|_, talk| talk.used.elapsed() < TALK_IDLE);
     talks.get(key).cloned()
   }
@@ -196,7 +201,7 @@ impl Talks {
   /// The talk's session after a round: kept with what it last read, or dropped where the round named none; the
   /// longest idle goes once more are kept than the service holds.
   fn settle(&self, key: TalkKey, talk: Option<Talk>) {
-    let mut talks = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut talks = self.locked();
     match talk {
       Some(talk) => {
         talks.insert(key, talk);
@@ -299,8 +304,8 @@ async fn ask_agent(
   let asker = asker(&app, &agency, &headers, &reach.account).await?;
   let title = row.meta.title.clone();
   let whole = prompt(&id, &title, &ask);
-  let key =
-    talk.map(|talk| (asker.account.clone().unwrap_or_default(), reach.owner.clone(), id.clone(), talk));
+  let key = talk
+    .map(|talk| (reach.account.clone(), asker.supervisor.clone(), reach.owner.clone(), id.clone(), talk));
   let kept = key.as_ref().and_then(|key| app.talks.kept(key));
   let (words, continues) = match &kept {
     Some(talk) => (round_prompt(talk, &title, &ask), Some((talk.session.as_str(), whole.as_str()))),
@@ -382,7 +387,13 @@ impl Agency {
     }
     let response = request.send().await.map_err(|why| format!("agency could not be reached: {why}"))?;
     let status = response.status();
-    let answer: Value = response.json().await.unwrap_or_default();
+    let answer = match response.json::<Value>().await {
+      Ok(answer) => answer,
+      Err(why) if status.is_success() => {
+        return Err(format!("agency answered {status} {path} with a body that does not read: {why}"));
+      }
+      Err(_) => Value::Null,
+    };
     Ok((status, answer))
   }
 
@@ -420,7 +431,9 @@ impl Agency {
     let listed = self
       .call(reqwest::Method::GET, &format!("/role-agents?role={}", self.role), None)
       .await?;
-    let agents = listed["items"].as_array().cloned().unwrap_or_default();
+    let agents = listed["items"].as_array().ok_or_else(|| {
+      format!("agency's role-agents answer holds no list of items for the role {}", self.role)
+    })?;
     if agents.iter().any(|agent| agent["ownerAccount"].as_str() == Some(account)) {
       return Ok(());
     }
@@ -508,7 +521,7 @@ impl Agency {
         asker.supervisor
       )));
     }
-    let mut state = slot["state"].as_str().unwrap_or("waiting").to_owned();
+    let mut state = state_of(&slot)?;
     while state != "active" {
       if state == "released" || state == "cancelled" {
         return Err(ApiError::unanswered(format!("the slot was given back while it waited: {state}")));
@@ -518,7 +531,7 @@ impl Agency {
         .call(reqwest::Method::PATCH, &format!("/slot-requests/{token}"), Some(&json!({})))
         .await
         .map_err(ApiError::unanswered)?;
-      state = admitted["state"].as_str().unwrap_or("waiting").to_owned();
+      state = state_of(&admitted)?;
     }
     let mut started = json!({
       "scope": "role",
@@ -567,6 +580,14 @@ impl Agency {
       }),
     }
   }
+}
+
+/// The state agency's slot answer names; an answer that names none is not one the service can act on.
+fn state_of(slot: &Value) -> Answer<String> {
+  slot["state"]
+    .as_str()
+    .map(str::to_owned)
+    .ok_or_else(|| ApiError::unanswered("agency's slot answer names no state"))
 }
 
 /// Why a call to agency was no answer: the step and what it came back with.

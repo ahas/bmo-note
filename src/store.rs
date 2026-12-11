@@ -12,7 +12,7 @@ use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 
 use std::collections::HashMap;
 
-use crate::doc::{Derived, block_words, parsed};
+use crate::doc::{Derived, block_words, parsed, unread};
 use crate::model::{CursorKey, ListCursor, fresh_id};
 use crate::wire::{
   Access, Bookmark, BookmarkKind, Comment, Folder, Link, ListOrder, Member, NoteMeta, Permission,
@@ -929,7 +929,12 @@ impl Store {
               continue;
             };
             if one.kind == BookmarkKind::Line {
-              let words = parsed(&row.doc).and_then(|doc| block_words(&doc, &one.block));
+              let words = match parsed(&row.doc) {
+                Ok(doc) => block_words(&doc, &one.block),
+                Err(why) => {
+                  return Err(rusqlite::Error::ToSqlConversionFailure(unread(&one.note, &why).into()));
+                }
+              };
               bookmark.anchored = words.is_some();
               bookmark.quote = Some(words.unwrap_or(one.quote));
               bookmark.block = Some(one.block);
@@ -1378,7 +1383,7 @@ fn counted(connection: &Connection) -> rusqlite::Result<usize> {
     .query_map([], |row| row.get::<_, Vec<u8>>(0))?
     .collect::<rusqlite::Result<Vec<_>>>()?
     .iter()
-    .filter(|bytes| parsed(bytes).is_none())
+    .filter(|bytes| parsed(bytes).is_err())
     .count();
   Ok(foreign)
 }

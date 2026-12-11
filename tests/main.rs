@@ -23,6 +23,7 @@ mod removal;
 mod repository;
 mod road;
 mod search;
+mod settings;
 mod sharing;
 mod support;
 mod tool;

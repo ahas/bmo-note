@@ -42,9 +42,12 @@ impl Record {
   }
 }
 
+/// The last number given and the events kept.
+type Kept = (i64, VecDeque<Record>);
+
 /// The kept events and the live readers.
 pub struct Events {
-  kept: Mutex<(i64, VecDeque<Record>)>,
+  kept: Mutex<Kept>,
   first: i64,
   live: broadcast::Sender<Record>,
   stop: watch::Sender<bool>,
@@ -69,6 +72,11 @@ impl Events {
     }
   }
 
+  /// The kept window, locked. A lock a panic poisoned stops the call: the window may stand half written.
+  fn kept(&self) -> std::sync::MutexGuard<'_, Kept> {
+    self.kept.lock().expect("the kept events are unreadable: a call panicked holding them")
+  }
+
   /// The number the first event of this run would take, less one: a resume from before it is gone.
   pub fn first(&self) -> i64 {
     self.first
@@ -76,9 +84,7 @@ impl Events {
 
   /// One event published to the accounts of `audience`.
   pub fn publish(&self, kind: &str, data: impl Serialize, audience: Vec<String>) {
-    let Ok(mut kept) = self.kept.lock() else {
-      return;
-    };
+    let mut kept = self.kept();
     kept.0 += 1;
     let record = Record {
       event: StreamEvent {
@@ -98,9 +104,7 @@ impl Events {
 
   /// The events kept after `after`, and whether `after` stands before the window (and so is gone).
   pub fn after(&self, after: i64) -> (Vec<Record>, bool) {
-    let Ok(kept) = self.kept.lock() else {
-      return (Vec::new(), false);
-    };
+    let kept = self.kept();
     let oldest = kept.1.front().map(|record| record.event.id).unwrap_or(kept.0 + 1);
     let gone = after < self.first || after + 1 < oldest;
     (kept.1.iter().filter(|record| record.event.id > after).cloned().collect(), gone)
@@ -108,7 +112,7 @@ impl Events {
 
   /// The last number given.
   pub fn latest(&self) -> i64 {
-    self.kept.lock().map(|kept| kept.0).unwrap_or(self.first)
+    self.kept().0
   }
 
   /// A reader of the events published from now.

@@ -72,8 +72,10 @@ async fn remove_account(
   let account = key(&account)?;
   // Whoever each note was shared with hears of its going, read before the removal takes the shares.
   let (_, notes) = app.store.account_held(account).map_err(ApiError::failed)?;
-  let audiences: Vec<(String, Vec<String>)> =
-    notes.into_iter().map(|note| (note.clone(), audience(&app, account, &note))).collect();
+  let audiences = notes
+    .into_iter()
+    .map(|note| audience(&app, account, &note).map(|audience| (note, audience)))
+    .collect::<Answer<Vec<_>>>()?;
   let removed = app.store.remove_account(account).map_err(ApiError::failed)?;
   for (note, audience) in audiences {
     publish_note(&app, "note.purged", account, &note, audience);
