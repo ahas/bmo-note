@@ -19,7 +19,7 @@ const IMAGE: [u8; 16] = [7; 16];
 async fn shared_ground(name: &str) -> (Scratch, Ran) {
   let scratch = Scratch::make(name);
   let (listener, listen) = held_port().await;
-  let ran = Ran::start(settings(&scratch, listen), listener).await;
+  let ran = Ran::start_naming_everyone(settings(&scratch, listen), listener).await;
   let (status, _) = answered(ran.as_reader("POST", "/notes", OWNER, "member").json(&note_body(
     "n1",
     "Plans",

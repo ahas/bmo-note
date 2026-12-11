@@ -556,10 +556,12 @@ the same events as a page to `Accept: application/json`, with `after` and `limit
 `note.commented`, carrying `noteId`, `owner` and `thread`; `note.filed`, carrying `noteId`, `owner` and
 `folder` (null for none); `folder.changed`, carrying `owner` and `folderId`; and `bookmark.changed`,
 carrying `owner`, the account whose bookmarks changed. A console reader, a call carrying the console credential and an
-`Owner-Key`, is judged by that key alone: this service keeps no relation of the account service for a person's notes,
-whose owner and sharing are its own store's, so what the key stands for is the account's own events, and a key that
-is blank or longer than 200 characters is no reader and is refused 403 `forbidden`, with no read of the
-platform's relation in its place. It is given the events of its own
+`Owner-Key`, is judged by that key's own relation: the account service must say the person it names holds `owner`
+on `note/account:<key>`, their own realm, which the service writes first as it asks (`PUT /relations`, then
+`POST /relations/check`); a key that is no account id, a person the account service holds no name for, an
+account service that says no, does not answer or is not named, and a key that is blank or longer than 200
+characters, are refused 403 `forbidden`, and a role claimed beside the key is not read. The notes' owner and sharing
+stay this service's own store's, so what the key then stands for is the account's own events. It is given the events of its own
 notes and of the notes shared with it when they were published, a share's own two events where it is that
 share's owner or member, and `note.filed`, `folder.changed` and `bookmark.changed` where they are its own;
 the service token reads every one. The console's own read, which carries the console credential and
@@ -584,7 +586,7 @@ service publishes」), at `[accounts] address` under `[accounts] token`:
 | agency | `POST /slot-requests`, `PATCH /slot-requests/{token}`, `DELETE /slot-requests?owner=` | the ask's slot, waited for and given back |
 | agency | `POST /sessions`, `POST /sessions/{sessionId}/turns` | the ask's session on the slot, continuing a talk's session where one is kept, and its one turn |
 | the account service | `GET /users/search?q=&limit=` | the people of the reader's directory a search finds |
-| the account service | `POST /relations/check`, `PUT /relations` | whether `system:root` views `note/stream:events`, which the console's own read of the stream asks, and the owner tuple the service writes for it when it starts |
+| the account service | `POST /relations/check`, `PUT /relations` | whether `system:root` views `note/stream:events`, which the console's own read of the stream asks, and the owner tuple the service writes for it when it starts; whether the person a console reader's key names owns `note/account:<key>`, written first |
 
 The hosted tool, a process of its own, calls the receiver, `GET /acting-account?supervisor=`, for whom a call acts
 for, and the note service's own control port (「The hosted tool」); the service itself calls the receiver for

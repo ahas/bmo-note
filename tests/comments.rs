@@ -15,7 +15,7 @@ const STRANGER: &str = "4";
 async fn running(name: &str) -> (Scratch, Ran) {
   let scratch = Scratch::make(name);
   let (listener, listen) = held_port().await;
-  let ran = Ran::start(settings(&scratch, listen), listener).await;
+  let ran = Ran::start_naming_everyone(settings(&scratch, listen), listener).await;
   (scratch, ran)
 }
 

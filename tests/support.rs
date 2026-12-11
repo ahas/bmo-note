@@ -8,9 +8,12 @@ use std::process::Command;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use axum::Router;
 use axum::http::StatusCode;
+use axum::response::Json;
+use axum::routing::{post, put};
 use bmo_note::settings::Settings;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
@@ -78,6 +81,7 @@ pub struct Ran {
   pub address: String,
   stop: Option<oneshot::Sender<()>>,
   task: Option<tokio::task::JoinHandle<()>>,
+  accounts: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl Drop for Ran {
@@ -87,6 +91,9 @@ impl Drop for Ran {
     }
     if let Some(task) = self.task.take() {
       task.abort();
+    }
+    if let Some(accounts) = self.accounts.take() {
+      accounts.abort();
     }
   }
 }
@@ -108,7 +115,25 @@ impl Ran {
       address,
       stop: Some(stop),
       task: Some(task),
+      accounts: None,
     }
+  }
+
+  /// As `start`, over an account service that names every person and holds every relation asked of it, so a
+  /// console reader's own read of the event stream stands.
+  pub async fn start_naming_everyone(mut settings: Settings, listener: TcpListener) -> Self {
+    let (accounts, address) = held_port().await;
+    let app = Router::new()
+      .route("/relations/check", post(|| async { Json(json!({ "allowed": true })) }))
+      .route("/relations", put(|| async { StatusCode::NO_CONTENT }));
+    let task = tokio::spawn(async move {
+      let _ = axum::serve(accounts, app).await;
+    });
+    settings.accounts.address = format!("http://{address}");
+    settings.accounts.token = "accounts-token".to_owned();
+    let mut ran = Self::start(settings, listener).await;
+    ran.accounts = Some(task);
+    ran
   }
 
   /// A call's builder: the method, the path, and the credential and reader headers the route reads.

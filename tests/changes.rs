@@ -18,7 +18,7 @@ fn paragraph(block: &str, words: &str) -> Value {
 async fn ground(name: &str) -> (Scratch, Ran) {
   let scratch = Scratch::make(name);
   let (listener, listen) = held_port().await;
-  let ran = Ran::start(settings(&scratch, listen), listener).await;
+  let ran = Ran::start_naming_everyone(settings(&scratch, listen), listener).await;
   let doc = json!({ "type": "doc", "content": [
     { "type": "title", "content": [{ "type": "text", "text": "Plans" }] },
     paragraph("a", "First"),

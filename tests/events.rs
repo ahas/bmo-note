@@ -20,7 +20,7 @@ async fn running(name: &str) -> (Scratch, Ran) {
   let scratch = Scratch::make(name);
   let (listener, listen) = held_port().await;
   let own = settings(&scratch, listen);
-  (scratch, Ran::start(own, listener).await)
+  (scratch, Ran::start_naming_everyone(own, listener).await)
 }
 
 /// Every event a reader's page answers, newest held last.
@@ -139,6 +139,9 @@ async fn a_live_stream_carries_what_comes_after_it_opens() {
   assert!(seen.contains("id:"), "the event carries its number");
 }
 
+/// The person the stand-in account service holds no name for.
+const UNNAMED: &str = "404";
+
 /// What a stand-in account service saw of a relation call: the credential and the relation named.
 type Seen = (String, Value);
 
@@ -188,8 +191,9 @@ async fn relations(allowed: bool) -> Relations {
       "/relations",
       put(
         move |State(double): State<Double>, headers: HeaderMap, Json(ask): Json<Value>| async move {
+          let named = ask["subject"] != format!("user:{UNNAMED}");
           let _ = double.written.send((credential(&headers), ask));
-          StatusCode::NO_CONTENT
+          if named { StatusCode::NO_CONTENT } else { StatusCode::NOT_FOUND }
         },
       ),
     )
@@ -268,7 +272,9 @@ async fn a_role_claimed_in_a_header_opens_nothing_the_relation_does_not() {
 
 #[tokio::test]
 async fn with_no_account_service_the_consoles_own_read_is_refused() {
-  let (_scratch, ran) = running("no-accounts").await;
+  let scratch = Scratch::make("no-accounts");
+  let (listener, listen) = held_port().await;
+  let ran = Ran::start(settings(&scratch, listen), listener).await;
   let (status, _) = console_page(&ran).await;
   assert_eq!(status, StatusCode::FORBIDDEN);
 }
@@ -339,5 +345,88 @@ async fn a_keyed_read_is_judged_by_its_key_alone_whatever_role_it_claims() {
       "key {key:?}: {answer}"
     );
   }
+  accounts.task.abort();
+}
+
+/// A keyed read of the stream through the console, with the role it claims.
+async fn keyed_page(ran: &Ran, key: &str, role: &str) -> (StatusCode, Value) {
+  answered(
+    ran
+      .as_reader("GET", "/events?limit=100", key, role)
+      .header("accept", "application/json"),
+  )
+  .await
+}
+
+#[tokio::test]
+async fn a_keyed_read_is_refused_to_a_key_the_account_service_names_no_relation_for() {
+  let accounts = relations(true).await;
+  let (_scratch, ran) = running_with("unnamed-key", &accounts.address).await;
+  for key in [UNNAMED, "not-an-account"] {
+    for role in ["administrator", "member"] {
+      let (status, answer) = keyed_page(&ran, key, role).await;
+      assert_eq!(
+        (status, answer["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("forbidden")),
+        "key {key:?} as {role:?}: {answer}"
+      );
+    }
+  }
+
+  accounts.allowed.store(false, Ordering::SeqCst);
+  let (status, answer) = keyed_page(&ran, "9", "administrator").await;
+  assert_eq!(
+    (status, answer["code"].as_str()),
+    (StatusCode::FORBIDDEN, Some("forbidden")),
+    "a person who owns nothing: {answer}"
+  );
+  accounts.task.abort();
+}
+
+#[tokio::test]
+async fn a_keyed_read_is_refused_while_the_account_service_does_not_answer_or_is_not_named() {
+  let accounts = relations(true).await;
+  let (_scratch, ran) = running_with("keyed-down", &accounts.address).await;
+  accounts.task.abort();
+  let _ = accounts.task.await;
+  let (status, answer) = keyed_page(&ran, "9", "member").await;
+  assert_eq!(
+    (status, answer["code"].as_str()),
+    (StatusCode::FORBIDDEN, Some("forbidden")),
+    "{answer}"
+  );
+
+  let scratch = Scratch::make("keyed-unnamed-service");
+  let (listener, listen) = held_port().await;
+  let ran = Ran::start(settings(&scratch, listen), listener).await;
+  let (status, answer) = keyed_page(&ran, "9", "member").await;
+  assert_eq!(
+    (status, answer["code"].as_str()),
+    (StatusCode::FORBIDDEN, Some("forbidden")),
+    "{answer}"
+  );
+}
+
+#[tokio::test]
+async fn a_keyed_read_asks_whether_the_person_owns_their_own_realm() {
+  let mut accounts = relations(true).await;
+  let (_scratch, ran) = running_with("keyed-asks", &accounts.address).await;
+  let doc = sample_doc(1);
+  answered(ran.as_reader("POST", "/notes", "9", "member").json(&note_body("b1", "Nine", &doc))).await;
+
+  let (status, answer) = keyed_page(&ran, "9", "member").await;
+  assert_eq!(status, StatusCode::OK, "{answer}");
+  assert_eq!(answer["items"].as_array().expect("a page").len(), 1);
+
+  let own = (
+    "Bearer accounts-token".to_owned(),
+    json!({ "subject": "user:9", "relation": "owner", "object": "note/account:9" }),
+  );
+  let mut written = Vec::new();
+  while let Ok(tuple) = accounts.written.try_recv() {
+    written.push(tuple);
+  }
+  assert!(written.contains(&own), "the person's own realm is written first: {written:?}");
+  assert!(accounts.checked.lock().expect("the record").contains(&own), "and then asked");
   accounts.task.abort();
 }

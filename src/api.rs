@@ -272,8 +272,10 @@ pub(crate) fn publish_saved(app: &App, owner: &str, note: &str, version: i64, au
 }
 
 /// The caller of the event stream: the service token reads every one, a console reader its own, and the console's
-/// own read, which names no reader, every one where the account service says `system:root` views the stream
-/// (`docs/api.md`, 「Events the note service publishes」). `Owner-Role` is not read.
+/// own read, which names no reader, every one where the account service says `system:root` views the stream, and a
+/// console reader's own where the account service says its key's person owns their account realm, refused 403
+/// where it says no or does not answer (`docs/api.md`, 「Events the note service publishes」). `Owner-Role` is
+/// not read.
 async fn stream_caller(app: &App, headers: &HeaderMap) -> Answer<Caller> {
   let service = credential(app, headers)?;
   if service || (!headers.contains_key(OWNER_KEY_HEADER) && relations::root_views_stream(app).await) {
@@ -282,7 +284,15 @@ async fn stream_caller(app: &App, headers: &HeaderMap) -> Answer<Caller> {
       owner: String::new(),
     });
   }
-  caller(app, headers, None)
+  let reader = caller(app, headers, None)?;
+  if !relations::owns_own_account(app, &reader.owner).await {
+    return Err(
+      ApiError::forbidden("The account named in Owner-Key holds no relation the event stream gives it.")
+        .who_may("a person the account service names, with their own key")
+        .next("Call with the signed-in person's account key in Owner-Key."),
+    );
+  }
+  Ok(reader)
 }
 
 pub(crate) fn query<T: DeserializeOwned>(given: Result<Query<T>, QueryRejection>) -> Answer<T> {

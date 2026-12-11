@@ -32,17 +32,17 @@ struct Allowed {
 }
 
 impl Directory {
-  /// Whether `system:root` holds `viewer` on the event stream; an account service that does not answer, or answers
-  /// no, holds nothing.
-  async fn root_views(&self) -> bool {
+  /// Whether `subject` holds `relation` on `object`; an account service that does not answer, or answers no,
+  /// holds nothing.
+  async fn holds(&self, subject: &str, relation: &str, object: &str) -> bool {
     let response = self
       .http
       .post(format!("{}/relations/check", self.address))
       .bearer_auth(&self.token)
       .json(&Relation {
-        subject: ROOT,
-        relation: "viewer",
-        object: STREAM,
+        subject,
+        relation,
+        object,
       })
       .send()
       .await;
@@ -54,16 +54,17 @@ impl Directory {
     }
   }
 
-  /// Writes `system:root` as owner of the event stream; writing what stands changes nothing.
-  async fn write_root_owner(&self) -> bool {
+  /// Writes `subject` as holding `relation` on `object`; writing what stands changes nothing. False where the
+  /// account service does not take it, which includes a subject it holds no name for.
+  async fn write(&self, subject: &str, relation: &str, object: &str) -> bool {
     self
       .http
       .put(format!("{}/relations", self.address))
       .bearer_auth(&self.token)
       .json(&Relation {
-        subject: ROOT,
-        relation: "owner",
-        object: STREAM,
+        subject,
+        relation,
+        object,
       })
       .send()
       .await
@@ -71,12 +72,33 @@ impl Directory {
   }
 }
 
+/// Whether `system:root` holds `viewer` on the event stream, as the account service answers.
+async fn root_views(accounts: &Directory) -> bool {
+  accounts.holds(ROOT, "viewer", STREAM).await
+}
+
 /// Whether the account service says the console's own read may take every event.
 pub(crate) async fn root_views_stream(app: &App) -> bool {
   match Directory::of(app) {
-    Ok(accounts) => accounts.root_views().await,
+    Ok(accounts) => root_views(&accounts).await,
     Err(_) => false,
   }
+}
+
+/// Whether the account service says the person the key names owns their own account realm,
+/// `note/account:<key>`, a relation written first as every read of the realm does. A key that is no account id,
+/// a person the account service holds no name for, and an account service that does not answer or is not named
+/// hold none.
+pub(crate) async fn owns_own_account(app: &App, key: &str) -> bool {
+  if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_digit()) {
+    return false;
+  }
+  let Ok(accounts) = Directory::of(app) else {
+    return false;
+  };
+  let subject = format!("user:{key}");
+  let object = format!("note/account:{key}");
+  accounts.write(&subject, "owner", &object).await && accounts.holds(&subject, "owner", &object).await
 }
 
 /// Writes the stream's owner tuple until the account service takes it; where no account service is named there is
@@ -85,7 +107,7 @@ pub async fn keep_stream_owner(app: Arc<App>) {
   let Ok(accounts) = Directory::of(&app) else {
     return;
   };
-  while !accounts.write_root_owner().await {
+  while !accounts.write(ROOT, "owner", STREAM).await {
     tokio::time::sleep(RETRY).await;
   }
 }
