@@ -41,6 +41,8 @@ struct Held {
   account_of_slot: Option<Option<String>>,
   /// The part of an answer the stand-in leaves out: `items` of the role's agents, or the `state` of a slot.
   lacks: Option<&'static str>,
+  /// The words the stand-in's turn answers with where a test sets them apart from `ANSWER`.
+  said: Option<&'static str>,
 }
 
 impl Held {
@@ -106,7 +108,7 @@ async fn agency(State(held): State<Shared>, request: Request) -> Response {
     }
     ("POST", "/sessions") => json!({ "id": "note-assistant@run:1" }),
     ("POST", "/sessions/note-assistant@run:1/turns") => {
-      json!({ "outcome": "answered", "answer": ANSWER, "harnessSession": HARNESS_SESSION })
+      json!({ "outcome": "answered", "answer": held.said.unwrap_or(ANSWER), "harnessSession": HARNESS_SESSION })
     }
     _ => return (StatusCode::NOT_FOUND, Json(json!({ "code": "no-route" }))).into_response(),
   };
@@ -522,6 +524,33 @@ async fn an_agency_answer_that_lacks_what_the_ask_needs_is_unanswered_naming_it_
     let made = made(&held);
     assert!(made.iter().all(|call| call.path != "/sessions"), "{lacks}: no session ran");
   }
+}
+
+#[tokio::test]
+async fn an_answer_whose_fence_never_closes_is_unanswered_naming_the_note_and_given_back() {
+  let (_scratch, ran, held) = ground("unclosed", true).await;
+  held.lock().unwrap().said = Some("Here it is:\n```\nThe line, cut off");
+  for body in [passage(), round(&["The line"], "Make it better", "talk-1")] {
+    let (status, answer) =
+      answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&body)).await;
+    assert_eq!((status, &answer["code"]), (StatusCode::BAD_GATEWAY, &json!("unanswered")), "{answer}");
+    let error = answer["error"].as_str().expect("an error sentence");
+    assert!(
+      error.contains("note n1") && error.contains("never closes"),
+      "the sentence names the note: {error}"
+    );
+  }
+  assert_eq!(made(&held).last().map(|call| call.method.as_str()), Some("DELETE"));
+}
+
+#[tokio::test]
+async fn an_answer_with_no_fence_at_all_is_still_a_words_answer() {
+  let (_scratch, ran, held) = ground("words", true).await;
+  held.lock().unwrap().said = Some("It already reads well; nothing to change.");
+  let (status, answer) =
+    answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&passage())).await;
+  assert_eq!(status, StatusCode::OK, "{answer}");
+  assert_eq!(answer["answer"], json!("It already reads well; nothing to change."));
 }
 
 fn round(lines: &[&str], instruction: &str, talk: &str) -> Value {

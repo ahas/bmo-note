@@ -164,6 +164,11 @@ pub fn answered_lines(answer: &str) -> Option<Vec<String>> {
   None
 }
 
+/// Whether an answer opens a code fence and never closes it; an answer with no fence at all is words.
+fn opens_fence_unclosed(answer: &str) -> bool {
+  answer.lines().any(|line| line.trim_start().starts_with("```")) && answered_lines(answer).is_none()
+}
+
 /// What opens the first line of a fenced answer that renames the note.
 const TITLE_LINE: &str = "[[title]] ";
 
@@ -312,6 +317,11 @@ async fn ask_agent(
     None => (whole.clone(), None),
   };
   let answered = agency.answer(&asker, &instructions(ask.mode), &words, continues, &id).await?;
+  if answered.answer.as_deref().is_some_and(opens_fence_unclosed) {
+    return Err(ApiError::unanswered(format!(
+      "the agent's answer for note {id} ({title}) opens a code fence it never closes, so it cannot be read"
+    )));
+  }
   if let Some(key) = key {
     let read = answered.answer.as_deref().and_then(answered_lines).unwrap_or_else(|| ask.lines.clone());
     let talk = answered.session.map(|session| Talk {

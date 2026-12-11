@@ -290,6 +290,9 @@ search, links and comments, and shows the notes through a console bundle under i
   with it wears the protocol's escape, so no note line ever reads as a rename. The note never stands rewritten
   by a partial answer: where the fenced text is missing the panel shows the answer as words and changes
   nothing.
+- **An answer whose fence never closes is no answer.** Where an answer opens a code fence and never closes it,
+  the turn fails as unanswered (502), naming the note, and the panel shows no half of it. An answer with no
+  fence at all stays a words answer, as above.
 - The agent's words enter the note through the open editor and its versioned save, the door every edit goes
   through: the service hands the agent the lines and hands its answer back, and never writes a note from it.
 - A change lands as a patch, never a dump: the panel diffs the returned lines against the base lines

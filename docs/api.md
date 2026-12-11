@@ -220,6 +220,8 @@ the change on the document it stores.
   (the stored note's), `lines`, `instruction` and `rounds`, each `by` (`person` or `assistant`) and `text`.
   Whatever the ask ends in, everything it held is given back by its owner. The service waits for the slot and the
   turn however long they take; a caller that lets go ends the ask, and what it held is given back all the same.
+  An answer that opens a code fence and never closes it is 502 `unanswered`, its sentence naming the note; an
+  answer with no fence at all is returned as `{answer}` words.
 - **A talk's next round.** Where the service keeps a session for the talk an ask names, under the same reader and
   note (`docs/design.md`, 「The talk panel」), the session's start names it as `continues`, with the whole prompt
   as `continuesElse`, and the turn's prompt is one JSON object of the round alone: `instruction`, `lines` only
