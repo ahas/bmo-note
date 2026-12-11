@@ -14,7 +14,8 @@ import type { AddressInfo } from "node:net";
 // and the host each run as the head of a process group of its own, so taking the stack down ends everything
 // either started; the scratch folder goes with it. The service's hosted tool is called as the tool host calls it,
 // the same binary run once a call, under a session whose holder a stand-in receiver answers as the reader's own
-// supervisor on a turn of the reader's own words.
+// supervisor on a turn of the reader's own words. The relations the service writes and asks about, as the event
+// stream's reads do, are held by a stand-in account service that grants only what was written to it.
 
 const CLIENT = new URL("../../", import.meta.url).pathname;
 const REPOSITORY = new URL("../../../", import.meta.url).pathname;
@@ -147,6 +148,41 @@ function standInReceiver(): ReturnType<typeof Bun.serve> {
   });
 }
 
+// The relations that imply a relation, as the account service's relation model has them: an owner is also an editor
+// and a viewer, an editor also a viewer.
+const IMPLIED_BY: Record<string, string[]> = { owner: ["owner"], editor: ["editor", "owner"], viewer: ["viewer", "editor", "owner"] };
+
+/** The stand-in account service (`PUT /relations`, `POST /relations/check`): it keeps the tuples written to it and
+ * answers a check allowed only where a written tuple, or one that implies it, stands. */
+function standInAccounts(): ReturnType<typeof Bun.serve> {
+  const tuples = new Set<string>();
+  const key = (subject: unknown, relation: unknown, object: unknown): string => JSON.stringify([subject, relation, object]);
+
+  return Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      const writing = request.method === "PUT" && path === "/relations";
+      const checking = request.method === "POST" && path === "/relations/check";
+
+      if (!writing && !checking) return Response.json({ code: "no-route", error: "none" }, { status: 404 });
+
+      const { subject, relation, object } = (await request.json()) as Record<string, unknown>;
+
+      if (writing) {
+        tuples.add(key(subject, relation, object));
+
+        return new Response(null, { status: 204 });
+      }
+
+      const implying = IMPLIED_BY[String(relation)] ?? [String(relation)];
+
+      return Response.json({ allowed: implying.some((one) => tuples.has(key(subject, one, object))) });
+    }
+  });
+}
+
 /** One call of the hosted tool as the tool host hands it, the binary ending once it has answered. */
 async function toolCalled(binary: string, data: string, entry: string, args: Record<string, unknown>): Promise<ToolAnswer> {
   const handed = { protocol: 1, kind: "call", entry: `bmo/${entry}`, arguments: args, session: { holderName: TOOL_HOLDER, variables: { BMO_DATA_DIR: data } } };
@@ -272,6 +308,7 @@ export async function stoodUp(): Promise<Stack> {
   const asked: AgentAsked[] = [];
   let stopAgency = (): void => {};
   let stopReceiver = (): void => {};
+  let stopAccounts = (): void => {};
 
   mkdirSync(settings, { recursive: true });
   mkdirSync(join(data, "note"), { recursive: true });
@@ -280,6 +317,7 @@ export async function stoodUp(): Promise<Stack> {
     for (const one of [...running].reverse()) await ended(one);
     stopAgency();
     stopReceiver();
+    stopAccounts();
     rmSync(scratch, { recursive: true, force: true });
   };
 
@@ -297,6 +335,10 @@ export async function stoodUp(): Promise<Stack> {
     const receiver = standInReceiver();
 
     stopReceiver = () => void receiver.stop(true);
+    // The event stream's reads ask a stand-in account service, which holds the relations the note service writes.
+    const accounts = standInAccounts();
+
+    stopAccounts = () => void accounts.stop(true);
     mkdirSync(join(data, "env"), { recursive: true });
     writeFileSync(
       join(data, "env", "note.toml"),
@@ -316,7 +358,9 @@ export async function stoodUp(): Promise<Stack> {
       BMO_NOTE_CONSOLE__TOKEN: CONSOLE_TOKEN,
       BMO_NOTE_CONSOLE__FOLDER: join(scratch, "no-bundle"),
       BMO_NOTE_AGENT__ADDRESS: `http://127.0.0.1:${agency.port}`,
-      BMO_NOTE_AGENT__TOKEN_FILE: agencyToken
+      BMO_NOTE_AGENT__TOKEN_FILE: agencyToken,
+      BMO_NOTE_ACCOUNTS__ADDRESS: `http://127.0.0.1:${accounts.port}`,
+      BMO_NOTE_ACCOUNTS__TOKEN: "browser-test-accounts"
     });
 
     running.push(note);
