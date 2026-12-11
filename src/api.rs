@@ -28,6 +28,7 @@ use crate::model::{
   KEY_MAX, clean_icon, clean_title, fresh_id, makeable_id, now_ms, parse_list_cursor, valid_blob_id,
 };
 use crate::own;
+use crate::relations;
 use crate::share;
 use crate::store::{Copied, Saved, Written, held_by};
 use crate::wire::{
@@ -49,8 +50,9 @@ const KEEP_OPEN: StdDuration = StdDuration::from_secs(15);
 
 pub(crate) type Answer<T> = Result<T, ApiError>;
 
-/// Every route, the unknown ones answered `no-route`: the health, the routes the screens call under the
-/// console face's guard, and the face's own routes, where a face stands (`docs/api.md`, 「Console」).
+/// Every route, the unknown ones answered `no-route`: the health, the event stream, which judges its own caller,
+/// the routes the screens call under the console face's guard, and the face's own routes, where a face stands
+/// (`docs/api.md`, 「Console」).
 pub fn router(app: Arc<App>, face: Option<ConsoleFace>) -> Router {
   let screens = screens();
   let screens = match &face {
@@ -59,6 +61,7 @@ pub fn router(app: Arc<App>, face: Option<ConsoleFace>) -> Router {
   };
   let mut routes = Router::new()
     .route("/health", get(health))
+    .route("/events", get(events))
     .merge(screens)
     .merge(crate::removal::routes());
   if let Some(face) = &face {
@@ -78,7 +81,6 @@ pub fn router(app: Arc<App>, face: Option<ConsoleFace>) -> Router {
 /// The routes that act for a reader, which the screens call.
 fn screens() -> Router<Arc<App>> {
   Router::new()
-    .route("/events", get(events))
     .route("/notes", get(list_notes).post(create_note))
     .route("/notes/{noteId}", get(read_note).patch(save_note).delete(delete_note))
     .route("/notes/{noteId}/blobs/{blobId}", get(read_blob).put(put_blob))
@@ -269,9 +271,12 @@ pub(crate) fn publish_saved(app: &App, owner: &str, note: &str, version: i64, au
   app.events.publish("note.saved", data, audience);
 }
 
-/// The caller of the event stream: the service token reads every one, the console reader its own.
-fn stream_caller(app: &App, headers: &HeaderMap) -> Answer<Caller> {
-  if credential(app, headers)? {
+/// The caller of the event stream: the service token reads every one, a console reader its own, and the console's
+/// own read, which names no reader, every one where the account service says `system:root` views the stream
+/// (`docs/api.md`, 「Events the note service publishes」). `Owner-Role` is not read.
+async fn stream_caller(app: &App, headers: &HeaderMap) -> Answer<Caller> {
+  let service = credential(app, headers)?;
+  if service || (!headers.contains_key(OWNER_KEY_HEADER) && relations::root_views_stream(app).await) {
     return Ok(Caller {
       service: true,
       owner: String::new(),
@@ -763,7 +768,7 @@ async fn events(
   given: Result<Query<EventsQuery>, QueryRejection>,
 ) -> Answer<Response> {
   let given = query(given)?;
-  let caller = stream_caller(&app, &headers)?;
+  let caller = stream_caller(&app, &headers).await?;
   let service = caller.service;
   let resumed = header_text(&headers, "last-event-id").and_then(|id| id.parse::<i64>().ok());
   let after = resumed.or(given.after);

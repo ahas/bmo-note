@@ -15,6 +15,7 @@ pub mod model;
 pub mod own;
 pub mod people;
 pub mod project_source;
+pub mod relations;
 pub mod removal;
 pub mod search;
 pub mod settings;
@@ -69,9 +70,11 @@ pub async fn serve_on(
   };
   let app = App::new(settings, store);
   let stopping = Arc::clone(&app);
+  let writing = tokio::spawn(relations::keep_stream_owner(Arc::clone(&app)));
   let running_work = bmo_app_service::manifest!()?.running_work;
   bmo_app_service::serve_as_until(listener, router(app, face), running_work, async move {
     stop.await;
+    writing.abort();
     stopping.events.stop();
   })
   .await

@@ -534,9 +534,10 @@ are the console's people directory, which the bundle reads in the browser, so th
 unit for them.
 
 The screens' routes are the notes, their blobs, their icon, their folder, their backlinks, their threads, the
-Agent, the folders, the bookmarks, what was opened, the search, their sharing, the share reads and the event stream;
+Agent, the folders, the bookmarks, what was opened, the search, their sharing, and the share reads;
 the change of part of a note and the people search stand beside them under the same guard, for a caller with no
-editor and no directory of its own. Where the credential is empty, or
+editor and no directory of its own. The event stream stands outside that guard and judges its own caller
+(「Events the note service publishes」). Where the credential is empty, or
 the folder cannot be served, no face stands, the reason is written to the service's log, and the
 console's routes answer 404 `no-route`; the service's own routes are answered as ever.
 
@@ -557,7 +558,11 @@ the same events as a page to `Accept: application/json`, with `after` and `limit
 carrying `owner`, the account whose bookmarks changed. A console reader is given the events of its own
 notes and of the notes shared with it when they were published, a share's own two events where it is that
 share's owner or member, and `note.filed`, `folder.changed` and `bookmark.changed` where they are its own;
-the service token reads every one. The service keeps
+the service token reads every one. The console's own read, which carries the console credential and
+no `Owner-Key`, reads every one too, but only where the account service answers that `system:root` holds
+`viewer` on `note/stream:events`; where it says no, or does not answer, or none is named, the read is 403.
+The service writes that relation, `system:root` as `owner` of `note/stream:events`, when it starts, trying again
+until the account service takes it. `Owner-Role` is not read. The service keeps
 the events since it started, at most the last 1000, numbered upward from its start's moment in
 milliseconds times 1000; a resume from before them is 410 `gone`.
 
@@ -565,8 +570,8 @@ milliseconds times 1000; a resume from before them is 410 `gone`.
 
 The unit holds its own truth in its own store; the console reaches it, and it reaches two peers: agency, for the
 Agent's asks alone (「Agent」), on its control port at `[agent] address` with the token the file `[agent]
-token_file` holds; and the account service, for the people search alone (「People」), at `[accounts] address`
-under `[accounts] token`, with the reader's key in `Owner-Key`:
+token_file` holds; and the account service, for the people search (「People」), with the reader's key in `Owner-Key`, and the stream's relation (「Events the note
+service publishes」), at `[accounts] address` under `[accounts] token`:
 
 | Unit | Route | Why |
 |---|---|---|
@@ -575,6 +580,7 @@ under `[accounts] token`, with the reader's key in `Owner-Key`:
 | agency | `POST /slot-requests`, `PATCH /slot-requests/{token}`, `DELETE /slot-requests?owner=` | the ask's slot, waited for and given back |
 | agency | `POST /sessions`, `POST /sessions/{sessionId}/turns` | the ask's session on the slot, continuing a talk's session where one is kept, and its one turn |
 | the account service | `GET /users/search?q=&limit=` | the people of the reader's directory a search finds |
+| the account service | `POST /relations/check`, `PUT /relations` | whether `system:root` views `note/stream:events`, which the console's own read of the stream asks, and the owner tuple the service writes for it when it starts |
 
 The hosted tool, a process of its own, calls the receiver, `GET /acting-account?supervisor=`, for whom a call acts
 for, and the note service's own control port (「The hosted tool」); the service itself calls the receiver for
@@ -633,7 +639,7 @@ deployment's root, where `settings.local.toml` links to the data root's `env/not
 | `agent` | `token_file` | the file holding agency's token (`agency.token` where none is set); a relative one is read under the data root's `env/` folder |
 | `agent` | `role` | the role whose agents answer, `note-assistant` where none is set |
 | `agent` | `supervisor` | the supervisor a platform administrator's ask is asked under, whose own registration in agency says which account answers it; empty where none is set, and such an ask then goes under the administrator's own BMO as any reader's does |
-| `accounts` | `address` | the account service's base address, whose people directory the people search reads; empty, it answers `no-directory` |
+| `accounts` | `address` | the account service's base address, whose people directory the people search reads and whose relations the event stream asks; empty, the search answers `no-directory` and the console's own read of the stream is refused |
 | `accounts` | `token` | the account service's server token |
 | `receiver` | `address` | the receiver's base address, read by the service's hosted tool, which asks it whose words the turn a call answers holds; the service itself calls it for nothing |
 | `receiver` | `token` | the receiver's service token |

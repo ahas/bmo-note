@@ -2,9 +2,17 @@
 //! kept window is gone, and a live stream carries what comes after it opens (`docs/api.md`, 「Events the
 //! note service publishes」).
 
-use axum::http::StatusCode;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use axum::Router;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Json;
+use axum::routing::{post, put};
 use futures_util::StreamExt;
-use serde_json::json;
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
 
 use crate::support::{Ran, Scratch, answered, held_port, note_body, sample_doc, settings};
 
@@ -129,4 +137,165 @@ async fn a_live_stream_carries_what_comes_after_it_opens() {
     seen.push_str(&String::from_utf8_lossy(&chunk));
   }
   assert!(seen.contains("id:"), "the event carries its number");
+}
+
+/// What a stand-in account service saw of a relation call: the credential and the relation named.
+type Seen = (String, Value);
+
+/// A stand-in account service answering `POST /relations/check` as `allowed` says and taking `PUT /relations`.
+struct Relations {
+  address: String,
+  allowed: Arc<AtomicBool>,
+  checked: Arc<Mutex<Vec<Seen>>>,
+  written: mpsc::UnboundedReceiver<Seen>,
+  task: tokio::task::JoinHandle<()>,
+}
+
+#[derive(Clone)]
+struct Double {
+  allowed: Arc<AtomicBool>,
+  checked: Arc<Mutex<Vec<Seen>>>,
+  written: mpsc::UnboundedSender<Seen>,
+}
+
+async fn relations(allowed: bool) -> Relations {
+  let allowed = Arc::new(AtomicBool::new(allowed));
+  let checked: Arc<Mutex<Vec<Seen>>> = Arc::default();
+  let (written, receiver) = mpsc::unbounded_channel();
+  let double = Double {
+    allowed: allowed.clone(),
+    checked: checked.clone(),
+    written,
+  };
+  let credential = |headers: &HeaderMap| {
+    headers
+      .get("authorization")
+      .and_then(|value| value.to_str().ok())
+      .unwrap_or("")
+      .to_owned()
+  };
+  let app = Router::new()
+    .route(
+      "/relations/check",
+      post(
+        move |State(double): State<Double>, headers: HeaderMap, Json(ask): Json<Value>| async move {
+          double.checked.lock().expect("the record").push((credential(&headers), ask));
+          Json(json!({ "allowed": double.allowed.load(Ordering::SeqCst) }))
+        },
+      ),
+    )
+    .route(
+      "/relations",
+      put(
+        move |State(double): State<Double>, headers: HeaderMap, Json(ask): Json<Value>| async move {
+          let _ = double.written.send((credential(&headers), ask));
+          StatusCode::NO_CONTENT
+        },
+      ),
+    )
+    .with_state(double);
+  let (listener, address) = held_port().await;
+  let task = tokio::spawn(async move {
+    let _ = axum::serve(listener, app).await;
+  });
+  Relations {
+    address: format!("http://{address}"),
+    allowed,
+    checked,
+    written: receiver,
+    task,
+  }
+}
+
+async fn running_with(name: &str, accounts: &str) -> (Scratch, Ran) {
+  let scratch = Scratch::make(name);
+  let (listener, listen) = held_port().await;
+  let mut own = settings(&scratch, listen);
+  own.accounts.address = accounts.to_owned();
+  own.accounts.token = "accounts-token".to_owned();
+  (scratch, Ran::start(own, listener).await)
+}
+
+/// The console's own read of the stream, naming no reader and no role.
+async fn console_page(ran: &Ran) -> (StatusCode, Value) {
+  answered(ran.as_console("GET", "/events?limit=100").header("accept", "application/json")).await
+}
+
+#[tokio::test]
+async fn the_console_reads_every_event_where_the_relation_says_root_views_the_stream() {
+  let accounts = relations(true).await;
+  let (_scratch, ran) = running_with("root-views", &accounts.address).await;
+  let doc = sample_doc(1);
+  answered(ran.as_reader("POST", "/notes", "1", "member").json(&note_body("a1", "One", &doc))).await;
+  answered(ran.as_reader("POST", "/notes", "9", "member").json(&note_body("b1", "Nine", &doc))).await;
+
+  let (status, answer) = console_page(&ran).await;
+  assert_eq!(status, StatusCode::OK, "{answer}");
+  assert_eq!(answer["items"].as_array().expect("a page").len(), 2, "every account's event");
+  assert_eq!(
+    accounts.checked.lock().expect("the record").first(),
+    Some(&(
+      "Bearer accounts-token".to_owned(),
+      json!({ "subject": "system:root", "relation": "viewer", "object": "note/stream:events" })
+    ))
+  );
+
+  accounts.allowed.store(false, Ordering::SeqCst);
+  let (status, answer) = console_page(&ran).await;
+  assert_eq!(
+    (status, answer["code"].as_str()),
+    (StatusCode::FORBIDDEN, Some("forbidden")),
+    "{answer}"
+  );
+  accounts.task.abort();
+}
+
+#[tokio::test]
+async fn a_role_claimed_in_a_header_opens_nothing_the_relation_does_not() {
+  let accounts = relations(false).await;
+  let (_scratch, ran) = running_with("role-claim", &accounts.address).await;
+
+  let (status, _) = answered(
+    ran
+      .as_console("GET", "/events?limit=100")
+      .header("owner-role", "administrator")
+      .header("accept", "application/json"),
+  )
+  .await;
+  assert_eq!(status, StatusCode::FORBIDDEN);
+  accounts.task.abort();
+}
+
+#[tokio::test]
+async fn with_no_account_service_the_consoles_own_read_is_refused() {
+  let (_scratch, ran) = running("no-accounts").await;
+  let (status, _) = console_page(&ran).await;
+  assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn an_account_service_that_does_not_answer_refuses_the_consoles_own_read() {
+  let accounts = relations(true).await;
+  let (_scratch, ran) = running_with("accounts-down", &accounts.address).await;
+  accounts.task.abort();
+  let _ = accounts.task.await;
+
+  let (status, _) = console_page(&ran).await;
+  assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn the_service_writes_root_as_owner_of_its_stream_when_it_starts() {
+  let mut accounts = relations(true).await;
+  let (_scratch, _ran) = running_with("writes-root", &accounts.address).await;
+
+  let written = accounts.written.recv().await.expect("the tuple is written");
+  assert_eq!(
+    written,
+    (
+      "Bearer accounts-token".to_owned(),
+      json!({ "subject": "system:root", "relation": "owner", "object": "note/stream:events" })
+    )
+  );
+  accounts.task.abort();
 }

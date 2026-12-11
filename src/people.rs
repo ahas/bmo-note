@@ -63,14 +63,14 @@ fn text(value: &Value, key: &str) -> String {
 }
 
 /// The account service the settings name.
-struct Directory {
-  http: reqwest::Client,
-  address: String,
-  token: String,
+pub(crate) struct Directory {
+  pub(crate) http: reqwest::Client,
+  pub(crate) address: String,
+  pub(crate) token: String,
 }
 
 impl Directory {
-  fn of(app: &App) -> Answer<Self> {
+  pub(crate) fn of(app: &App) -> Answer<Self> {
     let settings = &app.settings.accounts;
     let address = settings.address.trim().trim_end_matches('/').to_owned();
     if address.is_empty() {
