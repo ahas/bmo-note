@@ -299,3 +299,45 @@ async fn the_service_writes_root_as_owner_of_its_stream_when_it_starts() {
   );
   accounts.task.abort();
 }
+
+#[tokio::test]
+async fn a_keyed_read_is_judged_by_its_key_alone_whatever_role_it_claims() {
+  let accounts = relations(true).await;
+  let (_scratch, ran) = running_with("keyed-read", &accounts.address).await;
+  let doc = sample_doc(1);
+  answered(ran.as_reader("POST", "/notes", "1", "member").json(&note_body("a1", "One", &doc))).await;
+  answered(ran.as_reader("POST", "/notes", "9", "member").json(&note_body("b1", "Nine", &doc))).await;
+
+  for role in ["administrator", "guest", ""] {
+    let (status, answer) = answered(
+      ran
+        .as_reader("GET", "/events?limit=100", "9", role)
+        .header("accept", "application/json"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let ids: Vec<&str> = answer["items"]
+      .as_array()
+      .expect("a page")
+      .iter()
+      .map(|event| event["data"]["noteId"].as_str().expect("an id"))
+      .collect();
+    assert_eq!(ids, ["b1"], "role {role:?} opens nothing of another account");
+  }
+
+  // Where the platform views the stream, a blank key is no reader and still opens none of it.
+  for key in ["", "   "] {
+    let (status, answer) = answered(
+      ran
+        .as_reader("GET", "/events?limit=100", key, "administrator")
+        .header("accept", "application/json"),
+    )
+    .await;
+    assert_eq!(
+      (status, answer["code"].as_str()),
+      (StatusCode::FORBIDDEN, Some("forbidden")),
+      "key {key:?}: {answer}"
+    );
+  }
+  accounts.task.abort();
+}

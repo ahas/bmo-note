@@ -555,7 +555,11 @@ the same events as a page to `Accept: application/json`, with `after` and `limit
 `note.unshared`, carrying `noteId`, `owner` and `member`, the shared one `permission` too;
 `note.commented`, carrying `noteId`, `owner` and `thread`; `note.filed`, carrying `noteId`, `owner` and
 `folder` (null for none); `folder.changed`, carrying `owner` and `folderId`; and `bookmark.changed`,
-carrying `owner`, the account whose bookmarks changed. A console reader is given the events of its own
+carrying `owner`, the account whose bookmarks changed. A console reader, a call carrying the console credential and an
+`Owner-Key`, is judged by that key alone: this service keeps no relation of the account service for a person's notes,
+whose owner and sharing are its own store's, so what the key stands for is the account's own events, and a key that
+is blank or longer than 200 characters is no reader and is refused 403 `forbidden`, with no read of the
+platform's relation in its place. It is given the events of its own
 notes and of the notes shared with it when they were published, a share's own two events where it is that
 share's owner or member, and `note.filed`, `folder.changed` and `bookmark.changed` where they are its own;
 the service token reads every one. The console's own read, which carries the console credential and
