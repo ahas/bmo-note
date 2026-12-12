@@ -23,6 +23,7 @@ mod project_source;
 mod reader;
 mod removal;
 mod repository;
+mod retry;
 mod road;
 mod search;
 mod settings;

@@ -20,6 +20,7 @@ use axum::routing::{any, get, post, put};
 use bmo_note::tool::{answer, entries, entry_faults, full_name, held};
 use serde_json::{Value, json};
 
+use crate::standin::{KEY_AGENCY, keep_key, keyed_settings, stand_designed};
 use crate::support::{Ran, Scratch, TOKEN, answered, held_port, note_body, settings};
 
 const RECEIVER_TOKEN: &str = "receiver-test-token";
@@ -44,6 +45,8 @@ const ON_THEIR_WORD: [&str; 5] = ["note_delete", "note_unshare", "note_unlink", 
 #[derive(Default)]
 struct Asked {
   supervisors: Vec<String>,
+  /// The `Authorization` of every call the receiver took.
+  bearers: Vec<String>,
   service: usize,
 }
 
@@ -56,6 +59,7 @@ async fn acting_account(
   Query(query): Query<std::collections::HashMap<String, String>>,
 ) -> Response {
   let bearer = headers.get("authorization").and_then(|value| value.to_str().ok()).unwrap_or_default();
+  asked.lock().expect("the record opens").bearers.push(bearer.to_owned());
   if bearer != format!("Bearer {RECEIVER_TOKEN}") {
     return (StatusCode::UNAUTHORIZED, axum::Json(json!({ "code": "unauthorized", "error": "no" })))
       .into_response();
@@ -680,4 +684,42 @@ async fn a_body_of_the_service_that_does_not_read_is_said_with_its_status_and_ne
     failed.contains("502 Bad Gateway with a body that is not JSON: upstream is down"),
     "{failed}"
   );
+}
+
+/// The tool host's key goes first to the receiver and to the note service, and each call one of them refuses is
+/// made once more under the token.
+#[tokio::test]
+async fn the_tool_calls_under_the_tool_hosts_key_first_and_under_the_token_where_it_is_refused() {
+  let (accounts, stood) = stand_designed().await;
+  for keyed in [true, false] {
+    let scratch = Scratch::make("tool-keyed");
+    let (listener, listen) = held_port().await;
+    // A note service naming no account service takes no key at all.
+    let own = if keyed {
+      keyed_settings(&scratch, listen, &accounts)
+    } else {
+      settings(&scratch, listen)
+    };
+    let _ran = Ran::start(own, listener).await;
+    let record = Shared::default();
+    let root = data_root(&scratch, &listen.to_string(), &receiver(&record).await);
+    keep_key(&root, "agency", KEY_AGENCY);
+    let checks = || {
+      let seen = &stood.lock().expect("the stand-in opens").seen;
+      seen.iter().filter(|(line, _)| line == "POST /callers/check").count()
+    };
+    let before = checks();
+
+    asked(&root, "note_list", FIRST_HOLDER, json!({})).await;
+
+    assert_eq!(
+      record.lock().expect("the record opens").bearers,
+      [format!("Bearer {KEY_AGENCY}"), format!("Bearer {RECEIVER_TOKEN}")]
+    );
+    assert_eq!(
+      checks() > before,
+      keyed,
+      "the note service judged the key only where it names an account service"
+    );
+  }
 }

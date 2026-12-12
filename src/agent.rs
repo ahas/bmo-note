@@ -27,6 +27,7 @@ use crate::callers;
 use crate::error::ApiError;
 use crate::model::fresh_id;
 use crate::wire::NoteQuery;
+use crate::{declared, peers};
 
 /// The role a console caller names for the platform administrator.
 const ADMINISTRATOR: &str = "administrator";
@@ -357,6 +358,8 @@ pub struct Agency {
   http: reqwest::Client,
   address: String,
   token: String,
+  /// The note's own key, sent ahead of the token where the data root holds one.
+  key: Option<String>,
   role: String,
 }
 
@@ -378,6 +381,7 @@ impl Agency {
       http,
       address,
       token,
+      key: declared::own_key(&app.settings).ok(),
       role: settings.role.clone(),
     })
   }
@@ -394,14 +398,17 @@ impl Agency {
     path: &str,
     body: Option<&Value>,
   ) -> Result<(reqwest::StatusCode, Value), String> {
-    let mut request = self
-      .http
-      .request(method.clone(), format!("{}{path}", self.address))
-      .bearer_auth(&self.token);
-    if let Some(body) = body {
-      request = request.json(body);
-    }
-    let response = request.send().await.map_err(|why| format!("agency could not be reached: {why}"))?;
+    let request = |bearer: &str| {
+      let request =
+        self.http.request(method.clone(), format!("{}{path}", self.address)).bearer_auth(bearer);
+      match body {
+        Some(body) => request.json(body),
+        None => request,
+      }
+    };
+    let response = peers::under_key("agency", self.key.as_deref().map(&request), request(&self.token))
+      .await
+      .map_err(|why| format!("agency could not be reached: {why}"))?;
     let status = response.status();
     let answer = match response.json::<Value>().await {
       Ok(answer) => answer,

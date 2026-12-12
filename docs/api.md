@@ -10,7 +10,8 @@ blocks (`docs/design.md`, 「What a note is」).
 ## The control port
 
 The service listens on the loopback at the address `env/note.toml` names (`[server] listen`, by
-convention `127.0.0.1:13129`), under `Authorization: Bearer <token>`, one of two:
+convention `127.0.0.1:13129`), under `Authorization: Bearer <…>`: one of two tokens, or a unit's own key
+(「Who calls」).
 
 - The service token (`[server] token`), on every route but the console face's own (「Console」). A
   service-token call acts for one account in one of two ways:
@@ -28,8 +29,32 @@ convention `127.0.0.1:13129`), under `Authorization: Bearer <token>`, one of two
   account with the `owner` query: it then reaches that account's note as a member, as far as the
   share opens it (「Sharing」). An `owner` naming the reader is the reader's own note.
 
-A call with no credential or a wrong one is 401 `unauthorized`; a console call the role or the owner
-key refuses is 403 `forbidden`.
+A call with no credential is 401 `unauthorized`, and so is a wrong one where no account service is named; a
+console call the role or the owner key refuses is 403 `forbidden`.
+
+## Who calls
+
+A bearer that is neither token is a unit's key, and the account service answers for it (`POST /callers/check`)
+with what the note's design (`relations.toml`, declared at each start under the note's own key) gives the unit:
+
+| routes | the key's unit holds | the person |
+|---|---|---|
+| `/project-source/*` | `viewer` on `note/source:*` | named by `Owner-Key` |
+| the share reads | `viewer` on `note/link:*` | none |
+| the removal routes | on `note/removal:*`, `viewer` to read and `editor` to remove | named by `Owner-Key` where the caller names one |
+| `GET /events` naming nobody | `viewer` on `note/stream:events` | none |
+| `GET /health` | `viewer` on `note/health:root` | none |
+| the console face | `editor` on `note/console:root` | the face's own reading of the call |
+| every other route | on `note/screen:*`, `viewer` to read and `editor` to change | named by `Owner-Key` |
+
+- **A key naming a person is asked twice,** and both must hold: the unit's own line on the object, and the
+  person's right, which the account service judges with whether the unit acts for them (`act_for`). A key that is
+  no account id is refused 403.
+- **A key naming no person is never the platform:** it passes only where its unit holds the object itself, and a
+  route of a person refuses it. It acts as no `owner` query.
+- **`Owner-Role` is read only from the console's key,** the one holding `editor` on `note/console:root`.
+- **A refusal** is 403 `forbidden`, for a key unknown to the account service or without the relation; 503
+  `access-unchecked` where the account service gives no answer.
 
 ## Health
 
@@ -370,6 +395,9 @@ the note stands.
   random, 32 letters, digits, `-` and `_`. A note has at most one live link; one past its end opens
   nothing and is swept away when the note's link is next read or made. An `expiresAt` that is not in the
   future is 400 `bad-request`.
+- **A link's relation:** `link:<SHA-256 of the token>` as `viewer` of `note/link:<the same>`, ending where the
+  link ends, written as the link is made (else at its first opening) and removed as the link is ended. A share
+  read opens a link only where the link stands and the account service says its relation does too.
 - **A member** is `user` (the account key), `permission` and `sharedAt`. A key is 1 to 200 characters;
   the owner's own key is 400 `bad-request`, as is a permission other than `read` and `edit`.
 
@@ -392,21 +420,23 @@ A note not shared with the reader, one in the trash, and one whose share was tak
 ### Share reads
 
 The note's share page reads with the link's token alone, with no owner key and no role, under the
-service token or the console credential (「Console」):
+service token, the console credential (「Console」) or a unit's key (「Who calls」):
 
 | Method | Path | Does |
 |---|---|---|
 | GET | `/shares/{token}` | The note the link opens: `id`, `title`, `changedAt`, `size`, `expiresAt` and `doc`, the document with its comment marks taken off |
 | GET | `/shares/{token}/blobs/{blobId}` | One of that note's images, as the note's own image route answers it |
 
-A token that opens nothing, an ended link's, an unknown one's, or one whose note stands in the trash, is
-404 `not-found`.
+A token that opens nothing, an ended link's, an unknown one's, one whose note stands in the trash, or one whose
+relation was taken away, is 404 `not-found`; where the account service is not named or does not answer for the
+relation, 503 `access-unchecked`.
 
 ## As a project's source
 
 The note service answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
 project links a note and its screen and agents read it. The three reads stand under `/project-source`, each called
-with the service token and the reader's account in `Owner-Key`, and each answers only the notes that reader reads:
+with the service token or a unit's key (「Who calls」) and the reader's account in `Owner-Key`, and each answers only
+the notes that reader reads:
 their own live notes and the live notes shared with them. A note's reference is `<owner>:<id>`, and its one kind is
 `note`.
 
@@ -421,8 +451,9 @@ A call carrying the console credential is refused 403: the contract is a unit's,
 ## Removing an account
 
 The platform administrator deleting an account or an organisation unit for good takes what the note keeps of it.
-These routes stand outside the screens' guard: the service token reaches them, and the console credential only with
-`Owner-Role: administrator`; any other caller is 403 `forbidden`. An account or a unit is its key as the account
+These routes stand outside the screens' guard: the service token reaches them, a unit's key holding the removal
+(「Who calls」), and the console credential only with `Owner-Role: administrator`; any other caller is 403
+`forbidden`. An account or a unit is its key as the account
 service names it, positive decimal digits; any other is 400 `bad-request`.
 
 | Method | Path | Does |
@@ -526,7 +557,8 @@ it:
 - the bundle build's folder (`[console] folder`), as bmo-ui's bundle build writes it: the module
   `bundle.js`, the stylesheet `bundle.css`, the words `words.json`, the layer `layer.json`, and the
   chunks and fonts the editor loads as it works, read once at start;
-- the console credential (`[console] token`).
+- the console credential (`[console] token`), and the console's own key (「Who calls」), which the face takes
+  where an account service is named; the service's own token on a face route is then 403 `forbidden`.
 
 The service name `note` is the key of the Notes app the screens are, which a person's settings switch on and
 off on the account service's delegation chain. The hosted tool's manifest carries no app (「The hosted tool」), so
@@ -569,8 +601,8 @@ characters, are refused 403 `forbidden`, and a role claimed beside the key is no
 stay this service's own store's, so what the key then stands for is the account's own events. It is given the events of its own
 notes and of the notes shared with it when they were published, a share's own two events where it is that
 share's owner or member, and `note.filed`, `folder.changed` and `bookmark.changed` where they are its own;
-the service token reads every one. The console's own read, which carries the console credential and
-no `Owner-Key`, reads every one too, but only where the account service answers that `system:root` holds
+the service token reads every one, and so does a unit's key naming nobody that views the stream (「Who calls」).
+The console's own read, which carries the console credential and no `Owner-Key`, reads every one too, but only where the account service answers that `system:root` holds
 `viewer` on `note/stream:events`; where it says no, or does not answer, or none is named, the read is 403.
 The service writes that relation, `system:root` as `owner` of `note/stream:events`, when it starts, trying again
 until the account service takes it. `Owner-Role` is not read. The service keeps
@@ -582,7 +614,11 @@ milliseconds times 1000; a resume from before them is 410 `gone`.
 The unit holds its own truth in its own store; the console reaches it, and it reaches two peers: agency, for the
 Agent's asks alone (「Agent」), on its control port at `[agent] address` with the token the file `[agent]
 token_file` holds; and the account service, for the people search (「People」), with the reader's key in `Owner-Key`, and the stream's relation (「Events the note
-service publishes」), at `[accounts] address` under `[accounts] token`:
+service publishes」), at `[accounts] address` under `[accounts] token`. The note's own key
+(`<data root>/env/identity/note.token`) goes first: as the bearer to agency, as `Caller-Key` beside the token to
+the account service; a callee that answers 401 or 403 is asked the same once more under the token alone, said once
+in the journal for each. The hosted tool calls under the tool host's key (`agency.token`) first, the receiver and
+this service alike, and under the token the settings hold where that is refused.
 
 | Unit | Route | Why |
 |---|---|---|
@@ -591,7 +627,8 @@ service publishes」), at `[accounts] address` under `[accounts] token`:
 | agency | `POST /slot-requests`, `PATCH /slot-requests/{token}`, `DELETE /slot-requests?owner=` | the ask's slot, waited for and given back |
 | agency | `POST /sessions`, `POST /sessions/{sessionId}/turns` | the ask's session on the slot, continuing a talk's session where one is kept, and its one turn |
 | the account service | `GET /users/search?q=&limit=` | the people of the reader's directory a search finds |
-| the account service | `POST /relations/check`, `PUT /relations` | whether `system:root` views `note/stream:events`, which the console's own read of the stream asks, and the owner tuple the service writes for it when it starts; whether the person a console reader's key names owns `note/account:<key>`, written first |
+| the account service | `POST /relations/check`, `PUT /relations`, `DELETE /relations` | whether `system:root` views `note/stream:events`, which the console's own read of the stream asks, and the owner tuple the service writes for it when it starts; whether the person a console reader's key names owns `note/account:<key>`, written first; a share link's relation, written, asked and removed |
+| the account service | `POST /callers/check`, `PUT /relations/designed` | what the unit behind a caller's key holds (「Who calls」), and the note's own design, declared at start |
 
 The hosted tool, a process of its own, calls the receiver, `GET /acting-account?supervisor=`, for whom a call acts
 for, and the note service's own control port (「The hosted tool」); the service itself calls the receiver for
@@ -627,6 +664,7 @@ Beside the common codes of bmo-chat's `docs/conventions.md` (`bad-request`, `una
 | `no-agent` | an Agent ask where no agency is named or its token cannot be read (503) |
 | `directory-failed` | a people search the account service could not answer (502) |
 | `no-directory` | a people search where no account service is named (503) |
+| `access-unchecked` | the account service did not answer what a unit's key or a share link may reach (503) |
 
 ## Settings
 
@@ -641,7 +679,7 @@ settings folder, the start stops, saying `no settings folder`.
 |---|---|---|
 | `server` | `listen` | where the service answers, `host:port` |
 | `server` | `token` | the service token; an empty one lets no caller in |
-| `server` | `data_root` | the data root; under it the store's folder stands where the store path is relative. Empty, it is `.local/share/bmo/data` under the home; with no home either the start stops, saying `no data root` |
+| `server` | `data_root` | the data root; under it the units' keys stand (`env/identity/`), and the store's folder where the store path is relative. Empty, it is `.local/share/bmo/data` under the home; with no home either the start stops, saying `no data root` |
 | `console` | `token` | the console credential; empty, the console reaches nothing |
 | `console` | `folder` | the console bundle's built folder (`client/dist` where none is set; a relative one read from where the process starts) |
 | `store` | `path` | the SQLite file; a relative one is read under the data root's `note/` folder |

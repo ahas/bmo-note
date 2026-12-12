@@ -26,6 +26,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::settings::Settings;
+use crate::{declared, peers};
 
 pub use inventory;
 
@@ -152,6 +153,8 @@ pub struct NoteService {
   http: reqwest::Client,
   address: String,
   token: String,
+  /// The tool host's key, sent ahead of the service token where the data root holds one.
+  key: Option<String>,
   reader: String,
 }
 
@@ -165,6 +168,7 @@ impl NoteService {
       http,
       address,
       token: settings.server.token.clone(),
+      key: declared::unit_key(settings, "agency").ok(),
       reader: reader.to_owned(),
     })
   }
@@ -178,20 +182,23 @@ impl NoteService {
     query: &[(&str, String)],
     body: Option<&Value>,
   ) -> Result<T, String> {
-    let mut request = self
-      .http
-      .request(method, format!("{}{path}", self.address))
-      .bearer_auth(&self.token)
-      .header("Owner-Key", &self.reader)
-      .header("Owner-Role", "member")
-      .query(query);
-    if let Some(body) = body {
-      request = request.json(body);
-    }
-    let response = request
-      .send()
-      .await
-      .map_err(|why| format!("the note service could not be reached: {why}"))?;
+    let request = |bearer: &str| {
+      let request = self
+        .http
+        .request(method.clone(), format!("{}{path}", self.address))
+        .bearer_auth(bearer)
+        .header("Owner-Key", &self.reader)
+        .header("Owner-Role", "member")
+        .query(query);
+      match body {
+        Some(body) => request.json(body),
+        None => request,
+      }
+    };
+    let response =
+      peers::under_key("the note service", self.key.as_deref().map(&request), request(&self.token))
+        .await
+        .map_err(|why| format!("the note service could not be reached: {why}"))?;
     let status = response.status();
     let text = response
       .text()

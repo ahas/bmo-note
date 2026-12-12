@@ -187,7 +187,7 @@ search, links and comments, and shows the notes through a console bundle under i
 - One SQLite file under the unit's data directory holds the unit's tables: each note's owner, id, title,
   document, version, timestamps, deleted mark, icon and folder; each account's folders, each its id, name,
   the folder it stands in and the moment made; each image's note, id, type and bytes; each share
-  link's token, note, moment made and end; each member share's note, member key, permission and moment
+  link's token, note, moment made and end, and whether its relation was written; each member share's note, member key, permission and moment
   shared; each note's search text — its title and the plain text derived from its document — and the
   full-text index over it; each note's links, the notes its document links to; each note's comment
   threads and the comments in them; each account's bookmarks, each its kind, what it names — a folder, a

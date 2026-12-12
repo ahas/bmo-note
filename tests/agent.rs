@@ -14,7 +14,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Json, Response};
 use serde_json::{Value, json};
 
-use crate::standin::{KEY_AGENCY, KEY_WEB, keyed_settings, stand_designed};
+use crate::standin::{KEY_AGENCY, KEY_OWN, KEY_WEB, keyed_settings, stand_designed};
 use crate::support::{Ran, Scratch, answered, held_port, settings};
 
 const OWNER: &str = "7";
@@ -40,6 +40,9 @@ struct Held {
   agents: Vec<Value>,
   supervisors: Vec<Value>,
   account_of_slot: Option<Option<String>>,
+  /// The bearer of every call, in order, and whether the note's own key is taken as the token is.
+  bearers: Vec<String>,
+  takes_key: bool,
   /// The part of an answer the stand-in leaves out: `items` of the role's agents, or the `state` of a slot.
   lacks: Option<&'static str>,
   /// The words the stand-in's turn answers with where a test sets them apart from `ANSWER`.
@@ -63,17 +66,20 @@ type Shared = Arc<Mutex<Held>>;
 async fn agency(State(held): State<Shared>, request: Request) -> Response {
   let method = request.method().to_string();
   let path = request.uri().path_and_query().map(|path| path.to_string()).unwrap_or_default();
-  let authorized = request
+  let bearer = request
     .headers()
     .get("authorization")
     .and_then(|value| value.to_str().ok())
-    .is_some_and(|value| value == format!("Bearer {AGENCY_TOKEN}"));
+    .and_then(|value| value.strip_prefix("Bearer "))
+    .unwrap_or_default()
+    .to_owned();
   let bytes = axum::body::to_bytes(request.into_body(), usize::MAX).await.unwrap_or_default();
   let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-  if !authorized {
+  let mut held = held.lock().unwrap();
+  held.bearers.push(bearer.clone());
+  if bearer != AGENCY_TOKEN && !(held.takes_key && bearer == KEY_OWN) {
     return (StatusCode::UNAUTHORIZED, Json(json!({ "code": "unauthorized" }))).into_response();
   }
-  let mut held = held.lock().unwrap();
   held.made.push(Made {
     method: method.clone(),
     path: path.clone(),
@@ -732,5 +738,22 @@ async fn an_administrators_role_is_read_from_the_consoles_key_alone() {
     assert_eq!(status, StatusCode::OK, "{key}: {answer}");
     let slot = made(&held).into_iter().find(|call| call.path == "/slot-requests").expect("a slot");
     assert_eq!(slot.body["askedBy"], json!(asked_by), "{key}");
+  }
+}
+
+#[tokio::test]
+async fn agency_is_asked_under_the_notes_key_first_and_once_more_under_the_token_where_it_refuses() {
+  let (address, _accounts) = stand_designed().await;
+  for takes_key in [true, false] {
+    let (_scratch, ran, held) = ground_over("keyed-agency", true, "", Some(&address)).await;
+    held.lock().unwrap().takes_key = takes_key;
+
+    let (status, answer) =
+      answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&passage())).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+
+    let held = held.lock().unwrap();
+    let each: &[&str] = if takes_key { &[KEY_OWN] } else { &[KEY_OWN, AGENCY_TOKEN] };
+    assert_eq!(held.bearers, each.repeat(held.made.len()), "a key taken: {takes_key}");
   }
 }

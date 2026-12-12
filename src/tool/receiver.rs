@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::settings::Settings;
+use crate::{declared, peers};
 
 /// Why the receiver gave the tool no account to act as.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,6 +76,8 @@ pub struct Receiver {
   http: reqwest::Client,
   address: String,
   token: String,
+  /// The tool host's key, sent ahead of the token where the data root holds one.
+  key: Option<String>,
 }
 
 impl Receiver {
@@ -98,6 +101,7 @@ impl Receiver {
       http,
       address: address.to_owned(),
       token: token.to_owned(),
+      key: declared::unit_key(settings, "agency").ok(),
     })
   }
 
@@ -105,12 +109,14 @@ impl Receiver {
   /// answering.
   pub async fn acting_for(&self, supervisor: &str) -> Result<Acting, ReceiverError> {
     let unreached = |why: String| ReceiverError::Unreached(why);
-    let answer = self
-      .http
-      .get(format!("{}/acting-account", self.address))
-      .bearer_auth(&self.token)
-      .query(&[("supervisor", supervisor)])
-      .send()
+    let request = |bearer: &str| {
+      self
+        .http
+        .get(format!("{}/acting-account", self.address))
+        .bearer_auth(bearer)
+        .query(&[("supervisor", supervisor)])
+    };
+    let answer = peers::under_key("the receiver", self.key.as_deref().map(&request), request(&self.token))
       .await
       .map_err(|why| unreached(why.to_string()))?;
     let status = answer.status();
