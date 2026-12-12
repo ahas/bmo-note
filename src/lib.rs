@@ -5,6 +5,7 @@
 pub mod agent;
 pub mod api;
 pub mod app;
+pub mod callers;
 pub mod comments;
 pub mod console;
 pub mod declared;
@@ -14,6 +15,7 @@ pub mod events;
 pub mod folders;
 pub mod model;
 pub mod own;
+pub mod peers;
 pub mod people;
 pub mod project_source;
 pub mod relations;
@@ -61,11 +63,12 @@ pub async fn serve_on(
   stop: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), String> {
   let store = Store::open(&settings.store_path())?;
-  let face = if settings.console.token.is_empty() {
+  let app = App::new(settings, store);
+  let face = if app.settings.console.token.is_empty() {
     eprintln!("bmo-note: the console face is not served: no console credential is set");
     None
   } else {
-    match console::face(&settings.console.folder, &settings.console.token) {
+    match console::face(&app.settings.console.folder, &app) {
       Ok(face) => Some(face),
       Err(why) => {
         eprintln!("bmo-note: the console face is not served: {why}");
@@ -73,7 +76,6 @@ pub async fn serve_on(
       }
     }
   };
-  let app = App::new(settings, store);
   let stopping = Arc::clone(&app);
   let writing = tokio::spawn(relations::keep_stream_owner(Arc::clone(&app)));
   let declaring = tokio::spawn(declared::keep_declared(Arc::new(app.settings.clone()), DECLARE_PAUSE));

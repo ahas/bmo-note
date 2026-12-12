@@ -5,7 +5,7 @@ use axum::response::{IntoResponse, Response};
 use bmo_app_service::{Refusal, Refused};
 
 /// Every code the service answers, each with its status and what it means.
-pub const CODES: [(&str, u16, &str); 21] = [
+pub const CODES: [(&str, u16, &str); 22] = [
   ("bad-request", 400, "the body or the query is not the shape the route takes"),
   ("unauthorized", 401, "the token is missing or wrong"),
   ("forbidden", 403, "the token is right but the caller may not do this"),
@@ -30,6 +30,11 @@ pub const CODES: [(&str, u16, &str); 21] = [
   ("directory-failed", 502, "the account service's people directory could not answer"),
   ("no-agent", 503, "no agency is named for the note assistant"),
   ("no-directory", 503, "no account service is named for the people directory"),
+  (
+    "access-unchecked",
+    503,
+    "the account service did not answer what a call or a link may reach",
+  ),
   ("failed", 500, "the service failed"),
 ];
 
@@ -143,6 +148,10 @@ impl ApiError {
 
   pub fn no_directory() -> Self {
     Self::of("no-directory", "No account service is named, so no people directory answers.")
+  }
+
+  pub fn access_unchecked(error: impl Into<String>) -> Self {
+    Self::of("access-unchecked", error)
   }
 
   pub fn unanswered(error: impl Into<String>) -> Self {

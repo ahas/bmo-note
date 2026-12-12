@@ -10,7 +10,7 @@ use axum::{Json, Router};
 use bmo_console_face::OWNER_ROLE_HEADER;
 use serde_json::{Value, json};
 
-use crate::api::{Answer, audience, credential, publish_note};
+use crate::api::{Answer, Credential, audience, credential, publish_note};
 use crate::app::App;
 use crate::error::ApiError;
 
@@ -26,9 +26,11 @@ pub fn routes() -> Router<Arc<App>> {
     .route("/org-units/{unit}", delete(remove_unit))
 }
 
-// The service token, or the console credential naming the administrator's role; anyone else is refused.
+// The service token, a unit's key let in, or the console credential naming the administrator's role; anyone else is
+// refused.
 fn administrator(app: &App, headers: &HeaderMap) -> Answer<()> {
-  if credential(app, headers)? {
+  // A unit's key was judged before the route: on the unit's own line, and on the right of the person it names.
+  if credential(app, headers)? != Credential::Console {
     return Ok(());
   }
   let role = headers.get(OWNER_ROLE_HEADER).and_then(|value| value.to_str().ok()).map(str::trim);

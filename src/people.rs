@@ -13,7 +13,9 @@ use serde_json::Value;
 
 use crate::api::{Answer, caller, query};
 use crate::app::App;
+use crate::declared;
 use crate::error::ApiError;
+use crate::peers;
 use crate::wire::{Page, PeopleQuery, Person};
 
 /// The most characters a search's words hold.
@@ -67,6 +69,8 @@ pub(crate) struct Directory {
   pub(crate) http: reqwest::Client,
   pub(crate) address: String,
   pub(crate) token: String,
+  /// The note's own key, sent as `Caller-Key`.
+  key: Option<String>,
 }
 
 impl Directory {
@@ -83,24 +87,34 @@ impl Directory {
       http,
       address,
       token: settings.token.clone(),
+      key: declared::own_key(&app.settings).ok(),
     })
+  }
+
+  /// `request` under the server token and the note's key beside it, and without the key where the account service
+  /// refuses it, as a release that does not know the key does.
+  pub(crate) async fn send(&self, request: reqwest::RequestBuilder) -> reqwest::Result<reqwest::Response> {
+    let old = request.bearer_auth(&self.token);
+    let keyed = self
+      .key
+      .as_ref()
+      .and_then(|key| old.try_clone().map(|request| request.header("Caller-Key", key)));
+
+    peers::under_key("the account service", keyed, old).await
   }
 
   /// The directory's search for `reader`, who the account service judges by their own key: it answers the
   /// people of the reader's company alone.
   async fn search(&self, reader: &str, words: &str, limit: i64) -> Answer<Value> {
-    let response = self
+    let request = self
       .http
       .get(format!("{}/users/search", self.address))
       .query(&[("q", words), ("limit", &limit.to_string())])
-      .bearer_auth(&self.token)
       .header("Owner-Key", reader)
-      .header("Owner-Role", "member")
-      .send()
-      .await
-      .map_err(|why| {
-        ApiError::directory_failed(format!("The account service could not be reached: {why}"))
-      })?;
+      .header("Owner-Role", "member");
+    let response = self.send(request).await.map_err(|why| {
+      ApiError::directory_failed(format!("The account service could not be reached: {why}"))
+    })?;
     let status = response.status();
     if !status.is_success() {
       return Err(ApiError::directory_failed(format!("The account service answered {status}.")));

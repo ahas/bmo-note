@@ -125,7 +125,10 @@ impl Ran {
     let (accounts, address) = held_port().await;
     let app = Router::new()
       .route("/relations/check", post(|| async { Json(json!({ "allowed": true })) }))
-      .route("/relations", put(|| async { StatusCode::NO_CONTENT }));
+      .route(
+        "/relations",
+        put(|| async { StatusCode::NO_CONTENT }).delete(|| async { StatusCode::NO_CONTENT }),
+      );
     let task = tokio::spawn(async move {
       let _ = axum::serve(accounts, app).await;
     });

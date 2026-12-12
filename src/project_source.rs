@@ -14,7 +14,7 @@ use bmo_console_face::OWNER_KEY_HEADER;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::api::{Answer, credential, query, stored_doc};
+use crate::api::{Answer, Credential, credential, query, stored_doc};
 use crate::app::App;
 use crate::doc::derived;
 use crate::error::ApiError;
@@ -40,13 +40,13 @@ pub fn routes() -> Router<Arc<App>> {
     .route(&format!("{BASE}/read"), get(read))
 }
 
-/// The reader a source call names: the service token, and the reader's account in `Owner-Key`.
+/// The reader a source call names: the service token or a unit's key, and the reader's account in `Owner-Key`.
 fn reader(app: &App, headers: &HeaderMap) -> Answer<String> {
-  if !credential(app, headers)? {
+  if credential(app, headers)? == Credential::Console {
     return Err(
-      ApiError::forbidden("A project source read takes the service token.")
-        .who_may("bmo-project, with the service token")
-        .next("Call with the service token and the reader in Owner-Key."),
+      ApiError::forbidden("A project source read takes the service token or a unit's key.")
+        .who_may("bmo-project, with its own key or the service token")
+        .next("Call with the unit's key or the service token, and the reader in Owner-Key."),
     );
   }
   headers

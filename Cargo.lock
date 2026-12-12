@@ -298,6 +298,7 @@ dependencies = [
 name = "bmo-note"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "axum",
  "base64 0.22.1",
  "bmo-app-service",
@@ -314,6 +315,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "toml 0.8.23",
 ]

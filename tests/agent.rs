@@ -14,6 +14,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Json, Response};
 use serde_json::{Value, json};
 
+use crate::standin::{KEY_AGENCY, KEY_WEB, keyed_settings, stand_designed};
 use crate::support::{Ran, Scratch, answered, held_port, settings};
 
 const OWNER: &str = "7";
@@ -149,13 +150,26 @@ async fn ground(name: &str, agency_named: bool) -> (Scratch, Ran, Shared) {
 
 /// The same service with `[agent] supervisor` set to `supervisor`.
 async fn ground_under(name: &str, agency_named: bool, supervisor: &str) -> (Scratch, Ran, Shared) {
+  ground_over(name, agency_named, supervisor, None).await
+}
+
+/// The same service naming the account service at `accounts`, where one is given, and holding its own key.
+async fn ground_over(
+  name: &str,
+  agency_named: bool,
+  supervisor: &str,
+  accounts: Option<&str>,
+) -> (Scratch, Ran, Shared) {
   let scratch = Scratch::make(name);
   let held: Shared = Arc::new(Mutex::new(Held {
     agents: vec![shared_agent()],
     ..Held::default()
   }));
   let (listener, listen) = held_port().await;
-  let mut own = settings(&scratch, listen);
+  let mut own = match accounts {
+    Some(accounts) => keyed_settings(&scratch, listen, accounts),
+    None => settings(&scratch, listen),
+  };
   if agency_named {
     own.agent.address = stand_in(Arc::clone(&held)).await;
   }
@@ -697,4 +711,26 @@ fn a_fenced_answer_reads_as_the_lines_it_wrote_without_its_title_line() {
   assert_eq!(answered_lines("```\n[[title]] New\nA line\n```"), Some(vec!["A line".into()]));
   assert_eq!(answered_lines("No block at all"), None);
   assert_eq!(answered_lines("```\ncut off"), None);
+}
+
+#[tokio::test]
+async fn an_administrators_role_is_read_from_the_consoles_key_alone() {
+  let (accounts, _stood) = stand_designed().await;
+  let (_scratch, ran, held) = ground_over("keyed-role", true, BUREAU, Some(&accounts)).await;
+  register(&held, filed(BUREAU, Some(BUREAU_OWNER), None));
+
+  for (key, asked_by) in [(KEY_WEB, BUREAU.to_owned()), (KEY_AGENCY, format!("u{OWNER}"))] {
+    held.lock().unwrap().made.clear();
+    let client = reqwest::Client::builder().no_proxy().build().expect("an HTTP client");
+    let request = client
+      .post(format!("{}/notes/n1/agent", ran.address))
+      .bearer_auth(key)
+      .header("Owner-Key", OWNER)
+      .header("Owner-Role", "administrator")
+      .json(&passage());
+    let (status, answer) = answered(request).await;
+    assert_eq!(status, StatusCode::OK, "{key}: {answer}");
+    let slot = made(&held).into_iter().find(|call| call.path == "/slot-requests").expect("a slot");
+    assert_eq!(slot.body["askedBy"], json!(asked_by), "{key}");
+  }
 }

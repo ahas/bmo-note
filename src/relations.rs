@@ -5,13 +5,15 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::app::App;
 use crate::people::Directory;
 
 /// The event stream as an object of the account service's relations.
-const STREAM: &str = "note/stream:events";
+pub(crate) const STREAM: &str = "note/stream:events";
 
 /// The platform's own subject, which stands for a read that names no person.
 const ROOT: &str = "system:root";
@@ -31,44 +33,81 @@ struct Allowed {
   allowed: bool,
 }
 
+#[derive(Deserialize)]
+struct Verdict {
+  holds: bool,
+}
+
 impl Directory {
+  /// Whether `subject` holds `relation` on `object`, as the account service answers, or why it gave no answer.
+  pub(crate) async fn asked(&self, subject: &str, relation: &str, object: &str) -> Result<bool, String> {
+    let request = self.http.post(format!("{}/relations/check", self.address)).json(&Relation {
+      subject,
+      relation,
+      object,
+    });
+    let answer: Allowed = self.answer(request).await?;
+
+    Ok(answer.allowed)
+  }
+
   /// Whether `subject` holds `relation` on `object`; an account service that does not answer, or answers no,
   /// holds nothing.
   async fn holds(&self, subject: &str, relation: &str, object: &str) -> bool {
-    let response = self
-      .http
-      .post(format!("{}/relations/check", self.address))
-      .bearer_auth(&self.token)
-      .json(&Relation {
-        subject,
-        relation,
-        object,
-      })
-      .send()
-      .await;
-    match response {
-      Ok(response) if response.status().is_success() => {
-        response.json::<Allowed>().await.is_ok_and(|answer| answer.allowed)
-      }
-      _ => false,
-    }
+    self.asked(subject, relation, object).await.unwrap_or(false)
   }
 
-  /// Writes `subject` as holding `relation` on `object`; writing what stands changes nothing. False where the
-  /// account service does not take it, which includes a subject it holds no name for.
-  async fn write(&self, subject: &str, relation: &str, object: &str) -> bool {
-    self
-      .http
-      .put(format!("{}/relations", self.address))
-      .bearer_auth(&self.token)
-      .json(&Relation {
-        subject,
-        relation,
-        object,
-      })
-      .send()
-      .await
-      .is_ok_and(|response| response.status().is_success())
+  /// Whether the unit `key` belongs to holds `relation` on `object`, and for `acting_for`, a person `user:<id>`,
+  /// whether it acts for them and they hold it: `POST /callers/check`. A key it does not know holds nothing.
+  pub(crate) async fn caller_holds(
+    &self,
+    key: &str,
+    relation: &str,
+    object: &str,
+    acting_for: Option<&str>,
+  ) -> Result<bool, String> {
+    let mut body = json!({ "key": key, "relation": relation, "object": object });
+    if let Some(person) = acting_for {
+      body["for"] = json!(person);
+    }
+    let request = self.http.post(format!("{}/callers/check", self.address)).json(&body);
+    let verdict: Verdict = self.answer(request).await?;
+
+    Ok(verdict.holds)
+  }
+
+  async fn answer<T: DeserializeOwned>(&self, request: reqwest::RequestBuilder) -> Result<T, String> {
+    let response = self.send(request).await.map_err(|why| why.to_string())?;
+    let status = response.status();
+    if !status.is_success() {
+      return Err(format!("it answered {status}"));
+    }
+
+    response.json().await.map_err(|why| why.to_string())
+  }
+
+  /// Writes `subject` as holding `relation` on `object`, until `ends` in epoch milliseconds where it is given;
+  /// writing what stands changes nothing. False where the account service does not take it, which includes a
+  /// subject it holds no name for.
+  pub(crate) async fn write(&self, subject: &str, relation: &str, object: &str, ends: Option<i64>) -> bool {
+    let mut body = json!({ "subject": subject, "relation": relation, "object": object });
+    if let Some(ends) = ends {
+      body["expiresAt"] = json!(ends);
+    }
+    let request = self.http.put(format!("{}/relations", self.address)).json(&body);
+
+    self.send(request).await.is_ok_and(|response| response.status().is_success())
+  }
+
+  /// Takes the relation off; false where the account service does not take that.
+  pub(crate) async fn remove(&self, subject: &str, relation: &str, object: &str) -> bool {
+    let request = self.http.delete(format!("{}/relations", self.address)).json(&Relation {
+      subject,
+      relation,
+      object,
+    });
+
+    self.send(request).await.is_ok_and(|response| response.status().is_success())
   }
 }
 
@@ -98,7 +137,7 @@ pub(crate) async fn owns_own_account(app: &App, key: &str) -> bool {
   };
   let subject = format!("user:{key}");
   let object = format!("note/account:{key}");
-  accounts.write(&subject, "owner", &object).await && accounts.holds(&subject, "owner", &object).await
+  accounts.write(&subject, "owner", &object, None).await && accounts.holds(&subject, "owner", &object).await
 }
 
 /// Writes the stream's owner tuple until the account service takes it; where no account service is named there is
@@ -107,7 +146,7 @@ pub async fn keep_stream_owner(app: Arc<App>) {
   let Ok(accounts) = Directory::of(&app) else {
     return;
   };
-  while !accounts.write(ROOT, "owner", STREAM).await {
+  while !accounts.write(ROOT, "owner", STREAM, None).await {
     tokio::time::sleep(RETRY).await;
   }
 }

@@ -16,7 +16,7 @@ use axum::Router;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{any, get};
+use axum::routing::{any, get, post, put};
 use bmo_note::tool::{answer, entries, entry_faults, full_name, held};
 use serde_json::{Value, json};
 
@@ -276,14 +276,22 @@ async fn two_people_read_their_own_notes_and_a_shared_one_with_the_share_s_right
   assert!(refusal_text(&named).contains("not the tool's"), "{named}");
 }
 
-/// A stand-in account service answering its people search with one person.
+/// A stand-in account service answering its people search with one person, taking every relation and holding
+/// every one asked of it, as a share link's is.
 async fn directory() -> String {
-  on_port(Router::new().route(
-    "/users/search",
-    get(|| async {
-      axum::Json(json!({ "people": [{ "user": SECOND, "name": "Second Tester", "organization": "QA" }] }))
-    }),
-  ))
+  on_port(
+    Router::new()
+      .route(
+        "/users/search",
+        get(|| async {
+          axum::Json(
+            json!({ "people": [{ "user": SECOND, "name": "Second Tester", "organization": "QA" }] }),
+          )
+        }),
+      )
+      .route("/relations/check", post(|| async { axum::Json(json!({ "allowed": true })) }))
+      .route("/relations", put(|| async { StatusCode::NO_CONTENT })),
+  )
   .await
 }
 

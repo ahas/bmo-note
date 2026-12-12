@@ -10,12 +10,15 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, patch};
+use sha2::{Digest, Sha256};
 
 use crate::api::{Answer, Reach, blob_answer, body, credential, json_answer, query, reach, stored_doc};
 use crate::app::App;
+use crate::callers::VIEWER;
 use crate::doc::without_comments;
 use crate::error::ApiError;
 use crate::model::{KEY_MAX, fresh_token, now_ms};
+use crate::people::Directory;
 use crate::wire::{
   Link, Member, MemberChange, NewLink, NewMembers, NoteMeta, NoteQuery, Page, Permission, ShareEvent,
   SharedNote,
@@ -79,6 +82,33 @@ fn publish_share(
 // ---------------------------------------------------------------------------------------------------------
 // The link
 
+/// The subject and the object a link is judged by: `link:` and the note's link object, each with the SHA-256 of
+/// its token in lowercase hex.
+fn link_names(token: &str) -> (String, String) {
+  let digest: String = Sha256::digest(token.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect();
+
+  (format!("link:{digest}"), format!("note/link:{digest}"))
+}
+
+fn accounts_of(app: &App) -> Answer<Directory> {
+  Directory::of(app).map_err(|_| {
+    ApiError::access_unchecked("No account service is named, so a share link's relation is not read.")
+  })
+}
+
+/// The link's relation written where it has not been yet, ending where the link ends, and marked so: once, so that
+/// one taken away in the account service stays away.
+async fn relate(app: &App, token: &str, expires_at: Option<i64>) -> Answer<()> {
+  if app.store.link_related(token).map_err(ApiError::failed)? {
+    return Ok(());
+  }
+  let (subject, object) = link_names(token);
+  if !accounts_of(app)?.write(&subject, VIEWER, &object, expires_at).await {
+    return Err(ApiError::access_unchecked("The account service did not take a share link's relation."));
+  }
+  app.store.mark_related(token).map_err(ApiError::failed)
+}
+
 async fn read_link(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -111,6 +141,10 @@ async fn make_link(
     .store
     .make_link(&reach.owner, &id, &token, given.expires_at, now)
     .map_err(ApiError::failed)?;
+  // A link whose relation is not written yet is written at its first opening.
+  if let Err(why) = relate(&app, &link.token, link.expires_at).await {
+    eprintln!("bmo-note: the relation of a share link was not written: {}", why.error);
+  }
   let status = if made { StatusCode::CREATED } else { StatusCode::OK };
   Ok(json_answer(status, link))
 }
@@ -122,7 +156,17 @@ async fn end_link(
   given: Result<Query<NoteQuery>, QueryRejection>,
 ) -> Answer<Response> {
   let (reach, _) = owned(&app, &headers, query(given)?.owner, &id)?;
+  let link = app.store.link(&reach.owner, &id, now_ms()).map_err(ApiError::failed)?;
   app.store.end_link(&reach.owner, &id).map_err(ApiError::failed)?;
+  // The row is gone, so the link opens nothing whether or not its relation could be taken off.
+  if let Some(link) = link {
+    let (subject, object) = link_names(&link.token);
+    if let Ok(accounts) = accounts_of(&app)
+      && !accounts.remove(&subject, VIEWER, &object).await
+    {
+      eprintln!("bmo-note: the relation of a share link taken away was not removed");
+    }
+  }
   Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -217,14 +261,18 @@ async fn remove_member(
 // ---------------------------------------------------------------------------------------------------------
 // The share reads
 
-/// The owner and the note a live link's token opens, under either credential; anything else is not found.
-fn opened(app: &App, headers: &HeaderMap, token: &str) -> Answer<(crate::store::Row, Option<i64>)> {
+/// The owner and the note a live link's token opens, where the link's relation stands too, under any credential;
+/// anything else is not found.
+async fn opened(app: &App, headers: &HeaderMap, token: &str) -> Answer<(crate::store::Row, Option<i64>)> {
   credential(app, headers)?;
-  app
-    .store
-    .opened(token, now_ms())
-    .map_err(ApiError::failed)?
-    .ok_or_else(|| ApiError::not_found("No shared note stands at that link."))
+  let none = || ApiError::not_found("No shared note stands at that link.");
+  let (row, expires_at) = app.store.opened(token, now_ms()).map_err(ApiError::failed)?.ok_or_else(none)?;
+  relate(app, token, expires_at).await?;
+  let (subject, object) = link_names(token);
+  let held = accounts_of(app)?.asked(&subject, VIEWER, &object).await.map_err(|why| {
+    ApiError::access_unchecked(format!("The account service did not answer a share link's check: {why}"))
+  })?;
+  if held { Ok((row, expires_at)) } else { Err(none()) }
 }
 
 async fn shared_note(
@@ -232,7 +280,7 @@ async fn shared_note(
   headers: HeaderMap,
   Path(token): Path<String>,
 ) -> Answer<Json<SharedNote>> {
-  let (row, expires_at) = opened(&app, &headers, &token)?;
+  let (row, expires_at) = opened(&app, &headers, &token).await?;
   Ok(Json(SharedNote {
     // A link opens the note's words, never its comments.
     doc: without_comments(&stored_doc(&row.meta.id, &row.doc)?),
@@ -249,6 +297,6 @@ async fn shared_blob(
   headers: HeaderMap,
   Path((token, id)): Path<(String, String)>,
 ) -> Answer<Response> {
-  let (row, _) = opened(&app, &headers, &token)?;
+  let (row, _) = opened(&app, &headers, &token).await?;
   blob_answer(&app, &row.meta.owner, &row.meta.id, &id)
 }

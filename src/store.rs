@@ -53,6 +53,9 @@ CREATE TABLE IF NOT EXISTS links (
   expires_at INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS links_note ON links (owner, note);
+CREATE TABLE IF NOT EXISTS related_links (
+  token TEXT NOT NULL PRIMARY KEY
+);
 CREATE TABLE IF NOT EXISTS members (
   owner TEXT NOT NULL,
   note TEXT NOT NULL,
@@ -1154,9 +1157,32 @@ impl Store {
   /// The note's link ended. Answers whether one stood.
   pub fn end_link(&self, owner: &str, note: &str) -> Result<bool, String> {
     self.with(|connection| {
+      connection.execute(
+        "DELETE FROM related_links WHERE token IN (SELECT token FROM links WHERE owner = ?1 AND note = ?2)",
+        params![owner, note],
+      )?;
       let ended =
         connection.execute("DELETE FROM links WHERE owner = ?1 AND note = ?2", params![owner, note])?;
       Ok(ended == 1)
+    })
+  }
+
+  /// Whether the link's own relation was written to the account service.
+  pub fn link_related(&self, token: &str) -> Result<bool, String> {
+    self.with(|connection| {
+      connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM related_links WHERE token = ?1)",
+        params![token],
+        |row| row.get(0),
+      )
+    })
+  }
+
+  /// The link marked as one whose relation was written.
+  pub fn mark_related(&self, token: &str) -> Result<(), String> {
+    self.with(|connection| {
+      connection.execute("INSERT OR IGNORE INTO related_links (token) VALUES (?1)", params![token])?;
+      Ok(())
     })
   }
 

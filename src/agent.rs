@@ -21,8 +21,9 @@ use bmo_console_face::OWNER_ROLE_HEADER;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::api::{Answer, body, credential, query, reach};
+use crate::api::{Answer, Credential, body, credential, query, reach};
 use crate::app::App;
+use crate::callers;
 use crate::error::ApiError;
 use crate::model::fresh_id;
 use crate::wire::NoteQuery;
@@ -250,7 +251,12 @@ enum Owner {
 /// its organisation unit where no account files it. A supervisor filed under neither answers nothing, so the ask
 /// is refused — the service takes no seat of its own for an ask it cannot place.
 async fn asker(app: &App, agency: &Agency, headers: &HeaderMap, account: &str) -> Answer<Asker> {
-  let console = !credential(app, headers)?;
+  // A unit's key has its role read only where it is the console's own.
+  let console = match credential(app, headers)? {
+    Credential::Console => true,
+    Credential::Service => false,
+    Credential::Key(key) => callers::is_console(app, &key).await,
+  };
   let role = headers.get(OWNER_ROLE_HEADER).and_then(|value| value.to_str().ok()).map(str::trim);
   let named = app.settings.agent.supervisor.trim();
   let administrator = console && role == Some(ADMINISTRATOR);

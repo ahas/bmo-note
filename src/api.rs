@@ -1,5 +1,5 @@
-//! The routes (`docs/api.md`): who calls (the service token or the console's credential with the reader's
-//! key and role) and what they reach of a note, the notes, the event stream and the health, beside the
+//! The routes (`docs/api.md`): who calls (the service token, the console's credential with the reader's
+//! key and role, or a unit's own key) and what they reach of a note, the notes, the event stream and the health, beside the
 //! sharing routes (`crate::share`) and the console face (`docs/api.md`, 「Console」).
 
 use std::convert::Infallible;
@@ -12,6 +12,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware;
 use axum::response::sse::{Event as Sent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post, put};
@@ -20,6 +21,7 @@ use futures_util::{StreamExt, stream};
 use serde::de::DeserializeOwned;
 
 use crate::app::App;
+use crate::callers;
 use crate::comments;
 use crate::doc::{ChangeRefusal, changed, checked, derived, parsed, titled, unread, without_comments};
 use crate::error::ApiError;
@@ -64,6 +66,7 @@ pub fn router(app: Arc<App>, face: Option<ConsoleFace>) -> Router {
     .route("/events", get(events))
     .merge(screens)
     .merge(crate::removal::routes());
+  routes = routes.route_layer(middleware::from_fn_with_state(Arc::clone(&app), callers::admit));
   if let Some(face) = &face {
     routes = routes.merge(face.router());
   }
@@ -116,19 +119,31 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
     .map(str::trim)
 }
 
-fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub(crate) fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
   headers.get(name)?.to_str().ok().map(str::trim).filter(|value| !value.is_empty())
 }
 
-/// Whether the credential is the service's (true), the console's (false), or neither (401).
-pub(crate) fn credential(app: &App, headers: &HeaderMap) -> Answer<bool> {
-  let given = bearer(headers).ok_or_else(ApiError::unauthorized)?;
+/// Whose credential a call carries.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Credential {
+  Service,
+  Console,
+  /// Neither token: a unit's own key, which the admission before every route judges (`crate::callers`).
+  Key(String),
+}
+
+/// The credential the call carries, else 401: a bearer that is neither token is a key only where an account
+/// service is named to answer for it.
+pub(crate) fn credential(app: &App, headers: &HeaderMap) -> Answer<Credential> {
+  let given = bearer(headers).filter(|given| !given.is_empty()).ok_or_else(ApiError::unauthorized)?;
   let server = &app.settings.server.token;
   let console = &app.settings.console.token;
   if !server.is_empty() && given == server {
-    Ok(true)
+    Ok(Credential::Service)
   } else if !console.is_empty() && given == console {
-    Ok(false)
+    Ok(Credential::Console)
+  } else if !app.settings.accounts.address.trim().is_empty() {
+    Ok(Credential::Key(given.to_owned()))
   } else {
     Err(ApiError::unauthorized())
   }
@@ -137,7 +152,7 @@ pub(crate) fn credential(app: &App, headers: &HeaderMap) -> Answer<bool> {
 /// The account a route of the screens answers for: the reader's key on a console call and on a service-token
 /// call naming a reader in `Owner-Key`, the named `owner` on any other service-token call.
 pub(crate) fn caller(app: &App, headers: &HeaderMap, owner: Option<String>) -> Answer<Caller> {
-  let service = credential(app, headers)?;
+  let service = credential(app, headers)? == Credential::Service;
   // Only a call with no Owner-Key at all acts as the owner it names: one carrying a key that does not read is
   // refused below, never taken as the owner's own.
   if service && !headers.contains_key(OWNER_KEY_HEADER) {
@@ -276,11 +291,16 @@ pub(crate) fn publish_saved(app: &App, owner: &str, note: &str, version: i64, au
 /// The caller of the event stream: the service token reads every one, a console reader its own, and the console's
 /// own read, which names no reader, every one where the account service says `system:root` views the stream, and a
 /// console reader's own where the account service says its key's person owns their account realm, refused 403
-/// where it says no or does not answer (`docs/api.md`, 「Events the note service publishes」). `Owner-Role` is
-/// not read.
+/// where it says no or does not answer (`docs/api.md`, 「Events the note service publishes」). A unit's key naming
+/// no reader was let in as viewing the whole stream. `Owner-Role` is not read.
 async fn stream_caller(app: &App, headers: &HeaderMap) -> Answer<Caller> {
-  let service = credential(app, headers)?;
-  if service || (!headers.contains_key(OWNER_KEY_HEADER) && relations::root_views_stream(app).await) {
+  let nobody = !headers.contains_key(OWNER_KEY_HEADER);
+  let all = match credential(app, headers)? {
+    Credential::Service => true,
+    Credential::Console => nobody && relations::root_views_stream(app).await,
+    Credential::Key(_) => nobody,
+  };
+  if all {
     return Ok(Caller {
       service: true,
       owner: String::new(),
