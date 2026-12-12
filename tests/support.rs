@@ -234,9 +234,11 @@ pub fn settings(scratch: &Scratch, listen: SocketAddr) -> Settings {
   fs::create_dir_all(&folder).expect("the settings folder is made");
   let toml = format!(
     "[server]\nlisten = \"{listen}\"\ntoken = \"{TOKEN}\"\n\
+     data_root = \"{}\"\n\
      [console]\ntoken = \"{CONSOLE}\"\nfolder = \"{}\"\n\
      [store]\npath = \"{}\"\n\
      [notes]\nmax_doc_bytes = {}\nmax_blob_bytes = {}\n",
+    scratch.join("data").display(),
     scratch.bundle_folder().display(),
     scratch.join("note.db").display(),
     TEST_DOC_MAX,

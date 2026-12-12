@@ -7,6 +7,7 @@ pub mod api;
 pub mod app;
 pub mod comments;
 pub mod console;
+pub mod declared;
 pub mod doc;
 pub mod error;
 pub mod events;
@@ -25,6 +26,7 @@ pub mod tool;
 pub mod wire;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::net::TcpListener;
 
@@ -39,6 +41,9 @@ pub const VERSION: &str = match option_env!("BMO_VERSION") {
   Some(version) => version,
   None => env!("CARGO_PKG_VERSION"),
 };
+
+/// How long a declaration the account service did not take waits before it is made again.
+const DECLARE_PAUSE: Duration = Duration::from_secs(5);
 
 /// Opens the store and answers the routes on the settings' address until the process is told to stop,
 /// the open event streams ended at once.
@@ -71,10 +76,12 @@ pub async fn serve_on(
   let app = App::new(settings, store);
   let stopping = Arc::clone(&app);
   let writing = tokio::spawn(relations::keep_stream_owner(Arc::clone(&app)));
+  let declaring = tokio::spawn(declared::keep_declared(Arc::new(app.settings.clone()), DECLARE_PAUSE));
   let running_work = bmo_app_service::manifest!()?.running_work;
   bmo_app_service::serve_as_until(listener, router(app, face), running_work, async move {
     stop.await;
     writing.abort();
+    declaring.abort();
     stopping.events.stop();
   })
   .await
