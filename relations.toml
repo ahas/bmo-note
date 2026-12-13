@@ -95,6 +95,7 @@ relation = "viewer"
 object = "note/health:root"
 why = "The testbed probes the unit's health."
 
+# no relation: the client's dev app relays to the service with `BMO_DEV_NOTE_TOKEN` on a developer's machine.
 # no relation: the operator's `health` and `console-reach` commands run on this machine and use the service token of
 #   the deployment's settings.
 # no relation: the calls of agency, the account service and the receiver are calls on those units' objects, which
