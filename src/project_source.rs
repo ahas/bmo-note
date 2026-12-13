@@ -1,5 +1,5 @@
 //! The note service as a project's source (`docs/api.md`, 「As a project's source」): the three reads bmo-project's
-//! source contract asks, each for the reader its service-token call names in `Owner-Key`, answering only the notes
+//! source contract asks, each for the reader the call, under the service token or a unit's key, names in `Owner-Key`, answering only the notes
 //! that reader reads — their own live notes and the live notes shared with them.
 
 use std::sync::Arc;

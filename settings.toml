@@ -4,7 +4,8 @@
 [server]
 # Where the service answers, as host:port.
 listen = "127.0.0.1:13129"
-# The service token every caller but the console presents. A deployment names its own; empty lets no one in.
+# The service token, taken beside each unit's own key and the console's. A deployment names its own; empty lets no
+# token in.
 token = ""
 # The data root under which the store's folder stands where the store path is relative; the deployment's
 # conventional one under the home where empty.

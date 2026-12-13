@@ -90,8 +90,8 @@ search, links and comments, and shows the notes through a console bundle under i
   and a key nobody signs in with opens the note to nobody. A caller with no directory of its own, such as an
   agent's tool, finds a person's key through the service's people search, which reads the account service's
   directory for the reader (`docs/api.md`, 「People」).
-- **A caller acting for a person acts as that person.** An agent's tool calls with the service token and the
-  person's key as the reader, so it reaches the person's own notes and the notes shared with them as far as each
+- **A caller acting for a person acts as that person.** An agent's tool calls under the tool host's key, else the
+  service token, with the person's key as the reader, so it reaches the person's own notes and the notes shared with them as far as each
   share opens, and nothing else (`docs/api.md`, 「The control port」).
 - **The service's hosted tool acts for the person whose own words the turn holds.** Its entries are the service's
   routes as an agent calls them, in the service's own binary; the person is the account the receiver says the
@@ -730,8 +730,8 @@ search, links and comments, and shows the notes through a console bundle under i
   public name under the platform's domain, no DNS record and no proxy host. A note shared by link is
   read on its share page through the console's own name, the way drive, theater and artifact share,
   and the console relays the page's reads to the service with no sign-in.
-- The Agent and the talk reach agency's control port at the address the settings name, with the token the
-  data root's `env/` holds under the name they give (`docs/api.md`, 「Settings」); a deployment naming no
+- The Agent and the talk reach agency's control port at the address the settings name, under the note's own key,
+  else the token the data root's `env/` holds under the name they give (`docs/api.md`, 「Settings」); a deployment naming no
   agency has the Agent answer that no agent stands.
 - The hosted tool is placed from `tools/note` and registered with the tool host at every release, and its skill
   travels in the release's `skills/` folder; it reads the same `env/note.toml` for the service's address and the

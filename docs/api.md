@@ -497,8 +497,8 @@ Every call acts for one person, and only one road decides who:
   not being asked, never as the person having no account), where the turn holds anyone else's words, and
   where the receiver says nothing of the turn: a turn is never taken as the person's own until it is said. No
   call falls back to the deployment's owner or administrator.
-- The note service is then called on its control port with the service token and the person's account in
-  `Owner-Key` (「The control port」), so it answers that person's own notes and the notes shared with them,
+- The note service is then called on its control port under the tool host's key, else the service token, with the
+  person's account in `Owner-Key` (「The control port」), so it answers that person's own notes and the notes shared with them,
   each as far as its share opens it. No entry takes an argument naming a person, an account or an owner key, and
   each input schema refuses an argument it does not name.
 

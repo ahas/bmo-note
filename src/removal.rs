@@ -39,7 +39,7 @@ fn administrator(app: &App, headers: &HeaderMap) -> Answer<()> {
   } else {
     Err(
       ApiError::forbidden("A removal is the platform administrator's alone.")
-        .who_may("the platform administrator, by the service token or a console call with Owner-Role administrator")
+        .who_may("the platform administrator, by the service token, a console call with Owner-Role administrator or a unit key holding note/removal:*")
         .next("Ask the platform administrator to remove the account or the unit."),
     )
   }

@@ -5,7 +5,7 @@
 //!
 //! Every call acts for one person, decided here once before an entry runs: the session record's holder, asked
 //! of the receiver for its own account and for whose words the turn it is answering holds (`person`). The
-//! service is then called with its token and that person's key as the reader, so it answers what that person
+//! service is then called under the tool host's key, else its token, with that person's key as the reader, so it answers what that person
 //! holds and nothing else. An entry takes no argument naming a person, an account or an owner key, and none of
 //! its schemas offers one.
 
@@ -146,7 +146,7 @@ pub fn route(segments: &[&str]) -> String {
   address.path().to_owned()
 }
 
-/// The note service at the address its settings name, called with its token and one person's key as the reader
+/// The note service at the address its settings name, called under the tool host's key, else its token, with one person's key as the reader
 /// (`docs/api.md`, 「The control port」): it answers what that person holds, their own notes and the notes shared
 /// with them as far as each share opens.
 pub struct NoteService {
