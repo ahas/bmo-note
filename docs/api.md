@@ -678,7 +678,7 @@ settings folder, the start stops, saying `no settings folder`.
 | Table | Key | What it is |
 |---|---|---|
 | `server` | `listen` | where the service answers, `host:port` |
-| `server` | `token` | the service token; an empty one lets no caller in |
+| `server` | `token` | the service token; an empty one lets no caller in by it |
 | `server` | `data_root` | the data root; under it the units' keys stand (`env/identity/`), and the store's folder where the store path is relative. Empty, it is `.local/share/bmo/data` under the home; with no home either the start stops, saying `no data root` |
 | `console` | `token` | the console credential; empty, the console reaches nothing |
 | `console` | `folder` | the console bundle's built folder (`client/dist` where none is set; a relative one read from where the process starts) |

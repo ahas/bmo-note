@@ -149,8 +149,8 @@ pub(crate) fn credential(app: &App, headers: &HeaderMap) -> Answer<Credential> {
   }
 }
 
-/// The account a route of the screens answers for: the reader's key on a console call and on a service-token
-/// call naming a reader in `Owner-Key`, the named `owner` on any other service-token call.
+/// The account a route of the screens answers for: the reader's key on a console call and on any other call
+/// naming a reader in `Owner-Key`, the named `owner` on a service-token call naming none.
 pub(crate) fn caller(app: &App, headers: &HeaderMap, owner: Option<String>) -> Answer<Caller> {
   let service = credential(app, headers)? == Credential::Service;
   // Only a call with no Owner-Key at all acts as the owner it names: one carrying a key that does not read is
@@ -166,8 +166,9 @@ pub(crate) fn caller(app: &App, headers: &HeaderMap, owner: Option<String>) -> A
       owner,
     });
   }
-  // The console face's guard has held a console call to the manifest's role and owner key, and a service-token
-  // call names its reader itself; either way the key names the account, and `owner` the note's owner.
+  // The console face's guard has held a console call to the manifest's role and owner key, and a call under the
+  // service token or a unit's key names its reader itself; either way the key names the account, and `owner` the
+  // note's owner.
   let key = header_text(headers, OWNER_KEY_HEADER)
     .ok_or_else(|| {
       ApiError::forbidden("The call carries no Owner-Key.")

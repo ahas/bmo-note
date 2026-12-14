@@ -9,8 +9,8 @@ its JSON in the unit's own store, with its links and comment threads, and edited
 - **A document is optional.** Where one is written, it states concise structural facts and goals only, as
   "feature A works through B"; an existing one that says far more may be cut down to that.
 - **The service is the guard and the truth.** Every note belongs to the account of the `Owner-Key` the
-  console relays, or a service-token caller names as its reader; the service reads a note's TipTap JSON for its
-  title, text and links, a writer sends it whole or names the blocks the service lays its change on, and no
+  console relays, or a caller under a unit's key or the service token names as its reader; the service reads a
+  note's TipTap JSON for its title, text and links, a writer sends it whole or names the blocks the service lays its change on, and no
   write lands on any version but the one its writer read.
 - **The console bundle builds its editor in.** Nuxt UI's editor components are taken from the installed
   library and built into the bundle with its own TipTap and ProseMirror, so the note's own extensions stand on
