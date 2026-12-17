@@ -1,7 +1,7 @@
 //! The Agent (`docs/api.md`, 「Agent」): an ask over a passage or the whole note, answered by an agent of the
 //! note-assistant role under the reader's own account, through a stand-in agency in this process that records
-//! every call it is made: the account's agent stood where it holds none, the slot asked under the reader's own
-//! BMO — or, for a platform administrator, under the supervisor the settings name, in the account agency files
+//! every call it is made: the account's agent stood where it holds none, the slot asked under a supervisor
+//! filed under the reader's account — or, for a platform administrator, under the supervisor the settings name, in the account agency files
 //! that supervisor under and never in one read off its name — a session on agency's plain line with the unit's
 //! instructions and no tool, one turn, and everything given back; and a talk's next round carried into the session
 //! its last round answered on, handed only what changed.
@@ -23,6 +23,8 @@ const READER: &str = "9";
 const AGENCY_TOKEN: &str = "agency-token";
 const ANSWER: &str = "```\nThe line, made better\n```";
 const HARNESS_SESSION: &str = "the-agents-own-session";
+const OWNER_SUPERVISOR: &str = "desk-7";
+const EDITOR_SUPERVISOR: &str = "desk-8";
 
 /// One call the stand-in agency was made: its method, its path with its query, and its body.
 #[derive(Clone, Debug)]
@@ -51,13 +53,11 @@ struct Held {
 
 impl Held {
   /// The account a slot asked under `askedBy` stands under, as agency files it: the owning account of the
-  /// supervisor filed there, and none where an organisation unit files it or it stands under nobody. A name no
-  /// row of this stand-in holds for is an account's own BMO, `u<key>`, standing under the key behind its name.
+  /// supervisor filed there, and none where an organisation unit files it, it stands under nobody, or this
+  /// stand-in holds no row for the name.
   fn stands_under(&self, asked_by: &str) -> Option<String> {
-    match self.supervisors.iter().find(|row| row["name"].as_str() == Some(asked_by)) {
-      Some(row) => row["ownerAccount"].as_i64().map(|account| account.to_string()),
-      None => asked_by.strip_prefix('u').map(str::to_owned),
-    }
+    let row = self.supervisors.iter().find(|row| row["name"].as_str() == Some(asked_by))?;
+    row["ownerAccount"].as_i64().map(|account| account.to_string())
   }
 }
 
@@ -97,6 +97,15 @@ async fn agency(State(held): State<Shared>, request: Request) -> Response {
       }
       held.agents.push(row.clone());
       row
+    }
+    // The supervisors of the account the query names.
+    ("GET", "/supervisors") => {
+      let url = reqwest::Url::parse(&format!("http://stand-in{path}")).expect("a path");
+      let account = url.query_pairs().find(|(name, _)| name == "ownerAccount").map(|(_, value)| value);
+      let account = account.and_then(|account| account.parse::<i64>().ok());
+      let items: Vec<&Value> =
+        held.supervisors.iter().filter(|row| row["ownerAccount"].as_i64() == account).collect();
+      json!({ "items": items })
     }
     // The registration agency holds for one supervisor, answered as its own route answers it.
     ("GET", named) if named.starts_with("/supervisors/") => {
@@ -175,6 +184,9 @@ async fn ground_over(
   let scratch = Scratch::make(name);
   let held: Shared = Arc::new(Mutex::new(Held {
     agents: vec![shared_agent()],
+    supervisors: [(OWNER_SUPERVISOR, OWNER), (EDITOR_SUPERVISOR, EDITOR)]
+      .map(|(name, account)| filed(name, Some(account.parse().expect("an account's key")), None))
+      .into(),
     ..Held::default()
   }));
   let (listener, listen) = held_port().await;
@@ -238,6 +250,7 @@ async fn a_members_ask_runs_on_an_agent_of_their_own_account_and_gives_everythin
   assert_eq!(
     steps,
     [
+      "GET /supervisors",
       "GET /role-agents",
       "POST /role-agents",
       "POST /slot-requests",
@@ -249,7 +262,7 @@ async fn a_members_ask_runs_on_an_agent_of_their_own_account_and_gives_everythin
   );
 
   // The account's own agent, on the road of the role's agent of no account.
-  let added = &made[1].body;
+  let added = &made[2].body;
   assert_eq!(
     (
       &added["role"],
@@ -267,10 +280,11 @@ async fn a_members_ask_runs_on_an_agent_of_their_own_account_and_gives_everythin
     )
   );
 
-  // The slot under the reader's own BMO, the session with the unit's instructions and no tool.
-  assert_eq!(made[2].body["askedBy"], json!(format!("u{OWNER}")));
-  assert_eq!(made[2].body["role"], json!("note-assistant"));
-  let session = &made[4].body;
+  // The slot under the reader's supervisor, the session with the unit's instructions and no tool.
+  assert_eq!(made[0].path, format!("/supervisors?ownerAccount={OWNER}"));
+  assert_eq!(made[3].body["askedBy"], json!(OWNER_SUPERVISOR));
+  assert_eq!(made[3].body["role"], json!("note-assistant"));
+  let session = &made[5].body;
   assert_eq!(
     (&session["slot"], &session["line"], &session["toolsAllowed"]),
     (&json!("slot-1"), &json!("plain"), &json!([]))
@@ -281,7 +295,7 @@ async fn a_members_ask_runs_on_an_agent_of_their_own_account_and_gives_everythin
   );
 
   // The turn hands the note, the passage and the instruction, and starts afresh.
-  let turn = &made[5].body;
+  let turn = &made[6].body;
   let prompt: Value =
     serde_json::from_str(turn["prompt"].as_str().expect("a prompt")).expect("the prompt is JSON");
   assert_eq!(
@@ -291,8 +305,8 @@ async fn a_members_ask_runs_on_an_agent_of_their_own_account_and_gives_everythin
   assert_eq!(turn["resume"], json!({ "kind": "fresh" }));
 
   // Everything the ask held is given back by its owner, the one its slot was asked under.
-  let owner = made[2].body["owner"].as_str().expect("an owner");
-  assert_eq!(made[6].path, format!("/slot-requests?owner={owner}"));
+  let owner = made[3].body["owner"].as_str().expect("an owner");
+  assert_eq!(made[7].path, format!("/slot-requests?owner={owner}"));
 
   // A second ask finds the account's agent standing and adds none.
   let (status, _) =
@@ -344,7 +358,7 @@ fn register(held: &Shared, row: Value) {
 const BUREAU: &str = "note-bureau";
 
 #[tokio::test]
-async fn an_editing_member_asks_under_their_own_bmo_and_account() {
+async fn an_editing_member_asks_under_their_own_supervisor_and_account() {
   let (_scratch, ran, held) = ground("accounts", true).await;
 
   let (status, _) = answered(
@@ -358,12 +372,12 @@ async fn an_editing_member_asks_under_their_own_bmo_and_account() {
     .into_iter()
     .find(|call| call.path == "/slot-requests")
     .expect("a slot was asked");
-  assert_eq!(slot.body["askedBy"], json!(format!("u{EDITOR}")));
-  let read = made(&held).into_iter().next().expect("the role's agents were listed");
-  assert!(
-    !read.path.starts_with("/supervisors/"),
-    "a reader's own BMO is named from their own account, never read back: {}",
-    read.path
+  assert_eq!(slot.body["askedBy"], json!(EDITOR_SUPERVISOR));
+  let read = made(&held).into_iter().next().expect("the account's supervisors were listed");
+  assert_eq!(
+    read.path,
+    format!("/supervisors?ownerAccount={EDITOR}"),
+    "the supervisor is one of the caller's own account, never the note owner's"
   );
 }
 
@@ -449,25 +463,62 @@ async fn a_supervisor_filed_under_neither_account_nor_unit_answers_nothing() {
 }
 
 #[tokio::test]
-async fn an_administrators_ask_without_a_named_supervisor_runs_on_his_own_bmo() {
+async fn an_administrators_ask_without_a_named_supervisor_runs_on_one_of_his_own() {
   let (_scratch, ran, held) = ground_under("unnamed-supervisor", true, "").await;
 
   let (status, answer) =
     answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "administrator").json(&passage())).await;
   assert_eq!(status, StatusCode::OK, "{answer}");
 
-  // The setting names no supervisor, so nothing is read of anybody: the administrator is a reader as any other.
+  // The setting names no supervisor, so the administrator is a reader as any other.
   let made = made(&held);
-  assert!(
-    made.iter().all(|call| !call.path.starts_with("/supervisors/")),
-    "no registration is read where no supervisor is named: {made:?}"
-  );
+  assert_eq!(made[0].path, format!("/supervisors?ownerAccount={OWNER}"), "{made:?}");
   assert_eq!(
-    made[0].path, "/role-agents?role=note-assistant",
+    made[1].path, "/role-agents?role=note-assistant",
     "the seat is stood under his own account"
   );
   let slot = made.iter().find(|call| call.path == "/slot-requests").expect("a slot was asked");
-  assert_eq!(slot.body["askedBy"], json!(format!("u{OWNER}")));
+  assert_eq!(slot.body["askedBy"], json!(OWNER_SUPERVISOR));
+}
+
+#[tokio::test]
+async fn an_account_whose_supervisor_is_not_named_after_its_key_is_answered() {
+  let (_scratch, ran, held) = ground("own-name", true).await;
+  held.lock().unwrap().supervisors = vec![filed("bmo", Some(7), None)];
+
+  let (status, answer) =
+    answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&passage())).await;
+  assert_eq!(status, StatusCode::OK, "{answer}");
+  let slot = made(&held).into_iter().find(|call| call.path == "/slot-requests").expect("a slot");
+  assert_eq!(slot.body["askedBy"], json!("bmo"));
+}
+
+#[tokio::test]
+async fn an_account_of_two_supervisors_asks_under_the_first_by_name() {
+  let (_scratch, ran, held) = ground("two-names", true).await;
+  held.lock().unwrap().supervisors = vec![filed("kakia-chat", Some(7), None), filed("bmo", Some(7), None)];
+
+  let (status, answer) =
+    answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&passage())).await;
+  assert_eq!(status, StatusCode::OK, "{answer}");
+  let slot = made(&held).into_iter().find(|call| call.path == "/slot-requests").expect("a slot");
+  assert_eq!(slot.body["askedBy"], json!("bmo"));
+}
+
+#[tokio::test]
+async fn an_account_of_no_supervisor_answers_no_agent_and_nothing_is_asked_for() {
+  let (_scratch, ran, held) = ground("no-supervisor", true).await;
+  held.lock().unwrap().supervisors.clear();
+
+  let (status, answer) =
+    answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&passage())).await;
+  assert_eq!(
+    (status, &answer["code"]),
+    (StatusCode::SERVICE_UNAVAILABLE, &json!("no-agent")),
+    "{answer}"
+  );
+  let made = made(&held);
+  assert_eq!(made.len(), 1, "only the list of the account's supervisors was read: {made:?}");
 }
 
 #[tokio::test]
@@ -744,7 +795,7 @@ async fn an_administrators_role_is_read_from_the_consoles_key_alone() {
   let (_scratch, ran, held) = ground_over("keyed-role", true, BUREAU, Some(&accounts)).await;
   register(&held, filed(BUREAU, Some(BUREAU_OWNER), None));
 
-  for (key, asked_by) in [(KEY_WEB, BUREAU.to_owned()), (KEY_AGENCY, format!("u{OWNER}"))] {
+  for (key, asked_by) in [(KEY_WEB, BUREAU.to_owned()), (KEY_AGENCY, OWNER_SUPERVISOR.to_owned())] {
     held.lock().unwrap().made.clear();
     let client = reqwest::Client::builder().no_proxy().build().expect("an HTTP client");
     let request = client

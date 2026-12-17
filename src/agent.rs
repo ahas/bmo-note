@@ -1,10 +1,11 @@
 //! The Agent (`docs/api.md`, 「Agent」, `docs/design.md`, 「Agent」, 「The talk panel」): one ask over a passage of a
 //! note, or over the whole note, answered by an agent of the note-assistant role under an account that is always
 //! somebody's: the reader's own, or the one the supervisor the settings name for a platform administrator is filed
-//! under. Each ask is one slot of the role asked under that supervisor, one session started on it on agency's
-//! plain line with the unit's instructions and no tool, and one send; everything the ask held of agency is given
-//! back by its owner as the ask ends, however it ends. A talk's next round continues the session its last round
-//! answered on, handed only what changed since that session last read the note.
+//! under. A reader's ask stands under a supervisor agency has filed under their account. Each ask is one slot of
+//! the role asked under that supervisor, one session started on it on agency's plain line with the unit's
+//! instructions and no tool, and one send; everything the ask held of agency is given back by its owner as the ask
+//! ends, however it ends. A talk's next round continues the session its last round answered on, handed only what
+//! changed since that session last read the note.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -246,11 +247,11 @@ enum Owner {
   Unit,
 }
 
-/// The asker of a call: every reader's own BMO, `u<key>`, in their own account, a platform administrator's the
-/// supervisor the settings name for these asks where they name one. Which account answers is never the service's
-/// to choose and never read off a name: it is the account that supervisor's own registration is filed under, or
-/// its organisation unit where no account files it. A supervisor filed under neither answers nothing, so the ask
-/// is refused — the service takes no seat of its own for an ask it cannot place.
+/// The asker of a call: every reader's a supervisor agency has filed under their own account, a platform
+/// administrator's the supervisor the settings name for these asks where they name one. Which account answers is
+/// never the service's to choose and never read off a name: it is the account that supervisor's own registration
+/// is filed under, or its organisation unit where no account files it. A supervisor filed under neither answers
+/// nothing, so the ask is refused — the service takes no seat of its own for an ask it cannot place.
 async fn asker(app: &App, agency: &Agency, headers: &HeaderMap, account: &str) -> Answer<Asker> {
   // A unit's key has its role read only where it is the console's own.
   let console = match credential(app, headers)? {
@@ -262,9 +263,15 @@ async fn asker(app: &App, agency: &Agency, headers: &HeaderMap, account: &str) -
   let named = app.settings.agent.supervisor.trim();
   let administrator = console && role == Some(ADMINISTRATOR);
   if !administrator || named.is_empty() {
-    // Every reader asks under their own BMO, the administrator among them where no other is named for them.
+    // Every reader asks under a supervisor of their own, the administrator among them where no other is named.
+    let own = agency.supervisor_of_account(account).await.map_err(ApiError::unanswered)?;
+    let supervisor = own.ok_or_else(|| {
+      ApiError::no_agent(format!(
+        "Agency has registered no supervisor under the account {account}, so no agent answers its ask."
+      ))
+    })?;
     return Ok(Asker {
-      supervisor: format!("u{account}"),
+      supervisor,
       account: Some(account.to_owned()),
     });
   }
@@ -440,6 +447,27 @@ impl Agency {
     })
   }
 
+  /// The supervisor `account`'s asks stand under: the first by name of those agency has filed under it, or none.
+  async fn supervisor_of_account(&self, account: &str) -> Result<Option<String>, String> {
+    let get = reqwest::Method::GET;
+    let path = format!("/supervisors?ownerAccount={account}");
+    let (status, listed) = self.send(get.clone(), &path, None).await?;
+    if !status.is_success() {
+      return Err(refused(&get, &path, status, &listed));
+    }
+    let rows = listed["items"]
+      .as_array()
+      .ok_or_else(|| format!("agency's supervisors answer holds no list of items for account {account}"))?;
+    Ok(
+      rows
+        .iter()
+        .filter(|row| filed_under(row, account))
+        .filter_map(|row| row["name"].as_str())
+        .min()
+        .map(str::to_owned),
+    )
+  }
+
   async fn call(&self, method: reqwest::Method, path: &str, body: Option<&Value>) -> Result<Value, String> {
     let (status, answer) = self.send(method.clone(), path, body).await?;
     if status.is_success() {
@@ -457,12 +485,7 @@ impl Agency {
     let agents = listed["items"].as_array().ok_or_else(|| {
       format!("agency's role-agents answer holds no list of items for the role {}", self.role)
     })?;
-    // Agency answers a seat's account as a number.
-    let owned = |agent: &Value| match &agent["ownerAccount"] {
-      Value::Number(owner) => owner.to_string() == account,
-      owner => owner.as_str() == Some(account),
-    };
-    if agents.iter().any(owned) {
+    if agents.iter().any(|agent| filed_under(agent, account)) {
       return Ok(());
     }
     let shared = agents
@@ -607,6 +630,14 @@ impl Agency {
         session: harness,
       }),
     }
+  }
+}
+
+/// Whether agency's row is filed under `account`, which it answers as a number.
+fn filed_under(row: &Value, account: &str) -> bool {
+  match &row["ownerAccount"] {
+    Value::Number(owner) => owner.to_string() == account,
+    owner => owner.as_str() == Some(account),
   }
 }
 

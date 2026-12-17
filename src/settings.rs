@@ -80,8 +80,9 @@ pub struct Agent {
   pub token_file: PathBuf,
   /// The role whose agents answer an ask.
   pub role: String,
-  /// The supervisor an administrator's ask is asked under, in place of his own BMO; empty, he is asked for as any
-  /// other reader is. The account that answers for a named supervisor is the one agency files it under.
+  /// The supervisor an administrator's ask is asked under, in place of one of his own account; empty, he is
+  /// asked for as any other reader is. The account that answers for a named supervisor is the one agency files it
+  /// under.
   pub supervisor: String,
 }
 

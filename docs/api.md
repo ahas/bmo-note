@@ -229,9 +229,10 @@ the change on the document it stores.
 - **Who asks.** It needs the note live and the caller's writes, as a save does: a member holding `read` is 403
   `forbidden`, and a note the caller does not reach live is 404 `not-found`. Agency is asked nothing then.
 - **What it asks.** One slot of the role `[agent] role` names, `note-assistant`, under an owner of its own,
-  asked under the reader's own BMO, `u<key>`, so it is let in on an agent of the reader's account alone; a
+  asked under a supervisor agency has registered under the reader's account, the first by name of those
+  `GET /supervisors?ownerAccount=` answers, so it is let in on an agent of the reader's account alone; a
   platform administrator's — a console call whose `Owner-Role` is `administrator` — under the supervisor `[agent]
-  supervisor` names, or under his own BMO where it names none. Which account answers is agency's to say and never
+  supervisor` names, or as any reader's where it names none. Which account answers is agency's to say and never
   this service's, which judges no supervisor by the letters of its name: where a supervisor is named it reads that
   supervisor's own registration from agency (`GET /supervisors/{supervisorName}`) and takes the account that row is
   filed under, or runs on its organisation unit where no account files it. A supervisor filed under neither, and a
@@ -255,8 +256,9 @@ the change on the document it stores.
   the lines and the title the session last read; one that names none drops the talk's session. A talk's session
   is dropped once it stands idle for an hour, and the longest idle goes first past the 256 talks the service
   keeps; the service keeps them in its memory alone.
-- **Refusals.** 503 `no-agent` where no agency is named, its token cannot be read, or the supervisor the settings
-  name for an administrator's ask is filed under neither an account nor an organisation unit; 502 `unanswered`
+- **Refusals.** 503 `no-agent` where no agency is named, its token cannot be read, agency has registered no
+  supervisor under the account an ask stands under, or the supervisor the settings name for an administrator's ask
+  is filed under neither an account nor an organisation unit; 502 `unanswered`
   where agency refused a step, could not be reached, answered a body that does not read or a slot with no state or a
   role with no list of agents, or the turn ended with no answer, the `error` naming why.
 
@@ -622,6 +624,7 @@ this service alike, and under the token the settings hold where that is refused.
 
 | Unit | Route | Why |
 |---|---|---|
+| agency | `GET /supervisors?ownerAccount=` | the supervisor a reader's ask is asked under: one registered under their account |
 | agency | `GET /supervisors/{supervisorName}` | whose the supervisor an administrator's ask is asked under is: the account its registration is filed under, or its organisation unit |
 | agency | `GET /role-agents?role=`, `POST /role-agents` | the account's agent of the role, given one where it holds none |
 | agency | `POST /slot-requests`, `PATCH /slot-requests/{token}`, `DELETE /slot-requests?owner=` | the ask's slot, waited for and given back |
@@ -688,7 +691,7 @@ settings folder, the start stops, saying `no settings folder`.
 | `agent` | `address` | agency's control address; empty, the Agent answers `no-agent` |
 | `agent` | `token_file` | the file holding agency's token (`agency.token` where none is set); a relative one is read under the data root's `env/` folder |
 | `agent` | `role` | the role whose agents answer, `note-assistant` where none is set |
-| `agent` | `supervisor` | the supervisor a platform administrator's ask is asked under, whose own registration in agency says which account answers it; empty where none is set, and such an ask then goes under the administrator's own BMO as any reader's does |
+| `agent` | `supervisor` | the supervisor a platform administrator's ask is asked under, whose own registration in agency says which account answers it; empty where none is set, and such an ask then goes under a supervisor of the administrator's own account as any reader's does |
 | `accounts` | `address` | the account service's base address, whose people directory the people search reads and whose relations the event stream asks; empty, the search answers `no-directory` and the console's own read of the stream is refused |
 | `accounts` | `token` | the account service's server token |
 | `receiver` | `address` | the receiver's base address, read by the service's hosted tool, which asks it whose words the turn a call answers holds; the service itself calls it for nothing |
