@@ -72,29 +72,36 @@ export const AGENT_LINE = "Answered by the stand-in agent";
  * session per slot, and every turn answered at once with one fenced block — an ask over a passage with the one line
  * above, an ask over the whole note with the note's own lines and that line after them — and the agent's own
  * session it answered on, a turn continuing one reading the note as that session last wrote it where it is handed
- * no lines. */
+ * no lines. It registers one supervisor, the tool's holder, under the reader's account, which a slot asked for by that
+ * name is let in for. */
 function standInAgency(asked: AgentAsked[]): ReturnType<typeof Bun.serve> {
   const sessions = new Map<string, { instructions: string; continues: string | null }>();
   const written = new Map<string, string[]>();
+  const supervisors = [{ name: TOOL_HOLDER, ownerAccount: 1 }];
   let made = 0;
 
   return Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     async fetch(request) {
-      const path = new URL(request.url).pathname;
+      const { pathname: path, searchParams } = new URL(request.url);
       const body = request.method === "GET" || request.method === "DELETE" ? {} : ((await request.json()) as Record<string, unknown>);
 
       if (request.method === "GET" && path === "/role-agents") {
         return Response.json({ items: [{ name: "note-assistant-01", role: "note-assistant", ownerAccount: null, enabled: true, provider: "claude-code", model: "stand-in" }] });
       }
       if (request.method === "POST" && path === "/role-agents") return Response.json(body, { status: 201 });
+      if (request.method === "GET" && path === "/supervisors") {
+        const items = supervisors.filter((row) => String(row.ownerAccount) === searchParams.get("ownerAccount"));
+
+        return Response.json({ items, more: false });
+      }
       if (request.method === "POST" && path === "/slot-requests") {
-        const asker = typeof body.askedBy === "string" ? body.askedBy : "";
+        const asker = supervisors.find((row) => row.name === body.askedBy);
 
         made += 1;
 
-        return Response.json({ token: `slot-${made}`, state: "active", account: asker.startsWith("u") ? asker.slice(1) : null }, { status: 201 });
+        return Response.json({ token: `slot-${made}`, state: "active", account: asker === undefined ? null : String(asker.ownerAccount) }, { status: 201 });
       }
       if (request.method === "PATCH" && path.startsWith("/slot-requests/")) return Response.json({ state: "active" });
       if (request.method === "DELETE" && path === "/slot-requests") return Response.json({ cancelled: 0, released: 1, reservations: 0, sessionsEnded: [] });
