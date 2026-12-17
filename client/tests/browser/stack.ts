@@ -106,7 +106,7 @@ function standInAgency(asked: AgentAsked[]): ReturnType<typeof Bun.serve> {
         return Response.json({ id }, { status: 201 });
       }
 
-      const turn = /^\/sessions\/([^/]+)\/turns$/.exec(path);
+      const turn = /^\/sessions\/([^/]+)\/messages$/.exec(path);
 
       if (request.method === "POST" && turn !== null) {
         const session = sessions.get(decodeURIComponent(turn[1]!)) ?? { instructions: "", continues: null };
@@ -122,7 +122,7 @@ function standInAgency(asked: AgentAsked[]): ReturnType<typeof Bun.serve> {
 
         written.set(harness, lines);
 
-        return Response.json({ outcome: "answered", answer: ["```", ...lines, "```"].join("\n"), harnessSession: harness });
+        return Response.json({ outcome: "answered", answer: ["```", ...lines, "```"].join("\n"), reply: { sessionId: harness } }, { status: 201 });
       }
 
       return Response.json({ code: "no-route", error: "none" }, { status: 404 });

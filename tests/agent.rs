@@ -114,8 +114,9 @@ async fn agency(State(held): State<Shared>, request: Request) -> Response {
       json!({ "cancelled": 0, "released": 1, "reservations": 0, "sessionsEnded": [] })
     }
     ("POST", "/sessions") => json!({ "id": "note-assistant@run:1" }),
-    ("POST", "/sessions/note-assistant@run:1/turns") => {
-      json!({ "outcome": "answered", "answer": held.said.unwrap_or(ANSWER), "harnessSession": HARNESS_SESSION })
+    ("POST", "/sessions/note-assistant@run:1/messages") => {
+      let end = json!({ "outcome": "answered", "answer": held.said.unwrap_or(ANSWER), "reply": { "sessionId": HARNESS_SESSION } });
+      return (StatusCode::CREATED, Json(end)).into_response();
     }
     _ => return (StatusCode::NOT_FOUND, Json(json!({ "code": "no-route" }))).into_response(),
   };
@@ -237,7 +238,7 @@ async fn a_members_ask_runs_on_an_agent_of_their_own_account_and_gives_everythin
       "POST /slot-requests",
       "PATCH /slot-requests/slot-1",
       "POST /sessions",
-      "POST /sessions/note-assistant@run:1/turns",
+      "POST /sessions/note-assistant@run:1/messages",
       "DELETE /slot-requests"
     ]
   );
@@ -366,7 +367,7 @@ async fn the_administrator_asks_under_the_supervisor_the_settings_name_and_the_a
     steps.join(" "),
     format!(
       "/supervisors/{BUREAU} /role-agents /role-agents /slot-requests /slot-requests/slot-1 /sessions \
-       /sessions/note-assistant@run:1/turns /slot-requests"
+       /sessions/note-assistant@run:1/messages /slot-requests"
     ),
     "the registration is read first, then the seat stood, then the ask made: {steps:?}"
   );
@@ -404,7 +405,7 @@ async fn an_administrators_ask_under_a_supervisor_of_a_unit_runs_on_the_units_po
     made.iter().all(|call| call.path.split('?').next() != Some("/role-agents")),
     "a unit's pool answers, so no account is given an agent of the role"
   );
-  assert!(made.iter().any(|call| call.path.ends_with("/turns")), "the turn runs all the same");
+  assert!(made.iter().any(|call| call.path.ends_with("/messages")), "the turn runs all the same");
 }
 
 #[tokio::test]
@@ -469,7 +470,7 @@ async fn a_whole_notes_ask_opens_on_the_notes_own_instructions() {
     session.body["systemPrompt"],
     json!(bmo_note::agent::instructions(bmo_note::agent::Mode::Note))
   );
-  let turn = made.iter().find(|call| call.path.ends_with("/turns")).expect("a turn was sent");
+  let turn = made.iter().find(|call| call.path.ends_with("/messages")).expect("a turn was sent");
   let prompt: Value = serde_json::from_str(turn.body["prompt"].as_str().unwrap()).unwrap();
   assert_eq!(
     prompt["rounds"],
@@ -584,7 +585,7 @@ fn last_round(held: &Shared) -> (Value, Value) {
   let turn = made
     .iter()
     .rev()
-    .find(|call| call.path.ends_with("/turns"))
+    .find(|call| call.path.ends_with("/messages"))
     .expect("a turn")
     .body
     .clone();

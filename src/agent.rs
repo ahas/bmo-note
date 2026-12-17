@@ -2,7 +2,7 @@
 //! note, or over the whole note, answered by an agent of the note-assistant role under an account that is always
 //! somebody's: the reader's own, or the one the supervisor the settings name for a platform administrator is filed
 //! under. Each ask is one slot of the role asked under that supervisor, one session started on it on agency's
-//! plain line with the unit's instructions and no tool, and one turn; everything the ask held of agency is given
+//! plain line with the unit's instructions and no tool, and one send; everything the ask held of agency is given
 //! back by its owner as the ask ends, however it ends. A talk's next round continues the session its last round
 //! answered on, handed only what changed since that session last read the note.
 
@@ -582,10 +582,10 @@ impl Agency {
       .map_err(ApiError::unanswered)?;
     let session = session["id"].as_str().ok_or_else(|| ApiError::unanswered("agency named no session"))?;
     let turn = self
-      .call(reqwest::Method::POST, &format!("/sessions/{session}/turns"), Some(&sent))
+      .call(reqwest::Method::POST, &format!("/sessions/{session}/messages"), Some(&sent))
       .await
       .map_err(ApiError::unanswered)?;
-    let harness = turn["harnessSession"].as_str().filter(|named| !named.is_empty()).map(str::to_owned);
+    let harness = turn["reply"]["sessionId"].as_str().filter(|named| !named.is_empty()).map(str::to_owned);
     if let Some(answer) = turn["answer"].as_str().map(str::trim).filter(|answer| !answer.is_empty()) {
       return Ok(Answered {
         answer: Some(answer.to_owned()),

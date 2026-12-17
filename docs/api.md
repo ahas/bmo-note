@@ -241,17 +241,17 @@ the change on the document it stores.
   role is first given one, named `<role>-u<key>`, on the road and the settings of the role's agent of no account.
   On the slot, once it is let in, one session on
   agency's `plain` line with the service's own instructions for the mode as its `systemPrompt` and no tool
-  allowed, and one turn. The turn's whole prompt is one JSON object: `noteId`, `title`
+  allowed, and one send. The send's whole prompt is one JSON object: `noteId`, `title`
   (the stored note's), `lines`, `instruction` and `rounds`, each `by` (`person` or `assistant`) and `text`.
   Whatever the ask ends in, everything it held is given back by its owner. The service waits for the slot and the
-  turn however long they take; a caller that lets go ends the ask, and what it held is given back all the same.
+  send however long they take; a caller that lets go ends the ask, and what it held is given back all the same.
   An answer that opens a code fence and never closes it is 502 `unanswered`, its sentence naming the note; an
   answer with no fence at all is returned as `{answer}` words.
 - **A talk's next round.** Where the service keeps a session for the talk an ask names, under the same reader and
   note (`docs/design.md`, 「The talk panel」), the session's start names it as `continues`, with the whole prompt
-  as `continuesElse`, and the turn's prompt is one JSON object of the round alone: `instruction`, `lines` only
+  as `continuesElse`, and the send's prompt is one JSON object of the round alone: `instruction`, `lines` only
   where they differ from what that session last read, and `title` only where it differs. Every other ask starts
-  afresh with the whole prompt. A turn that answered keeps its `harnessSession` for the talk's next round, with
+  afresh with the whole prompt. A send that answered keeps its `reply.sessionId` for the talk's next round, with
   the lines and the title the session last read; one that names none drops the talk's session. A talk's session
   is dropped once it stands idle for an hour, and the longest idle goes first past the 256 talks the service
   keeps; the service keeps them in its memory alone.
@@ -625,7 +625,7 @@ this service alike, and under the token the settings hold where that is refused.
 | agency | `GET /supervisors/{supervisorName}` | whose the supervisor an administrator's ask is asked under is: the account its registration is filed under, or its organisation unit |
 | agency | `GET /role-agents?role=`, `POST /role-agents` | the account's agent of the role, given one where it holds none |
 | agency | `POST /slot-requests`, `PATCH /slot-requests/{token}`, `DELETE /slot-requests?owner=` | the ask's slot, waited for and given back |
-| agency | `POST /sessions`, `POST /sessions/{sessionId}/turns` | the ask's session on the slot, continuing a talk's session where one is kept, and its one turn |
+| agency | `POST /sessions`, `POST /sessions/{sessionId}/messages` | the ask's session on the slot, continuing a talk's session where one is kept, and its one send |
 | the account service | `GET /users/search?q=&limit=` | the people of the reader's directory a search finds |
 | the account service | `POST /relations/check`, `PUT /relations`, `DELETE /relations` | whether `system:root` views `note/stream:events`, which the console's own read of the stream asks, and the owner tuple the service writes for it when it starts; whether the person a console reader's key names owns `note/account:<key>`, written first; a share link's relation, written, asked and removed |
 | the account service | `POST /callers/check`, `PUT /relations/designed` | what the unit behind a caller's key holds (「Who calls」), and the note's own design, declared at start |
