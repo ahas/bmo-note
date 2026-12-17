@@ -457,7 +457,12 @@ impl Agency {
     let agents = listed["items"].as_array().ok_or_else(|| {
       format!("agency's role-agents answer holds no list of items for the role {}", self.role)
     })?;
-    if agents.iter().any(|agent| agent["ownerAccount"].as_str() == Some(account)) {
+    // Agency answers a seat's account as a number.
+    let owned = |agent: &Value| match &agent["ownerAccount"] {
+      Value::Number(owner) => owner.to_string() == account,
+      owner => owner.as_str() == Some(account),
+    };
+    if agents.iter().any(owned) {
       return Ok(());
     }
     let shared = agents

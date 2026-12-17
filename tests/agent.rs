@@ -90,8 +90,13 @@ async fn agency(State(held): State<Shared>, request: Request) -> Response {
     ("GET", "/role-agents") if held.lacks == Some("items") => json!({ "agents": held.agents }),
     ("GET", "/role-agents") => json!({ "items": held.agents }),
     ("POST", "/role-agents") => {
-      held.agents.push(body.clone());
-      body
+      // Agency takes a seat's account as a number or a text of digits, and keeps and answers it as a number.
+      let mut row = body;
+      if let Some(named) = row["ownerAccount"].as_str() {
+        row["ownerAccount"] = json!(named.parse::<i64>().ok());
+      }
+      held.agents.push(row.clone());
+      row
     }
     // The registration agency holds for one supervisor, answered as its own route answers it.
     ("GET", named) if named.starts_with("/supervisors/") => {
@@ -301,6 +306,19 @@ async fn a_members_ask_runs_on_an_agent_of_their_own_account_and_gives_everythin
     .filter(|call| call.method == "POST" && call.path == "/role-agents")
     .count();
   assert_eq!(added, 1);
+}
+
+#[tokio::test]
+async fn an_account_holding_its_agent_is_given_no_other() {
+  let (_scratch, ran, held) = ground("standing", true).await;
+  let mut own = shared_agent();
+  own["ownerAccount"] = json!(OWNER.parse::<i64>().expect("an account's key"));
+  held.lock().unwrap().agents = vec![own];
+
+  let (status, answer) =
+    answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&passage())).await;
+  assert_eq!(status, StatusCode::OK, "{answer}");
+  assert!(made(&held).iter().all(|call| call.method != "POST" || call.path != "/role-agents"));
 }
 
 /// An account of its own, which the stand-in files the supervisor under and which no console caller of these
