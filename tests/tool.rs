@@ -18,6 +18,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post, put};
 use bmo_note::tool::{answer, entries, entry_faults, full_name, held};
+use receiver_client::ActingAccount;
 use serde_json::{Value, json};
 
 use crate::standin::{KEY_AGENCY, keep_key, keyed_settings, stand_designed};
@@ -66,17 +67,18 @@ async fn acting_account(
   }
   let supervisor = query.get("supervisor").cloned().unwrap_or_default();
   asked.lock().expect("the record opens").supervisors.push(supervisor.clone());
+  let told = |account: &str, personal_round: Option<bool>| ActingAccount {
+    supervisor: Some(supervisor.clone()),
+    account: account.parse().expect("a number"),
+    administrator: false,
+    personal_round,
+    folders: None,
+  };
   let told = match supervisor.as_str() {
-    FIRST_HOLDER => {
-      json!({ "account": FIRST.parse::<i64>().expect("a number"), "personalRound": true, "administrator": false })
-    }
-    SECOND_HOLDER => {
-      json!({ "account": SECOND.parse::<i64>().expect("a number"), "personalRound": true, "administrator": false })
-    }
-    MIXED_HOLDER => {
-      json!({ "account": FIRST.parse::<i64>().expect("a number"), "personalRound": false, "administrator": false })
-    }
-    SILENT_HOLDER => json!({ "account": FIRST.parse::<i64>().expect("a number"), "administrator": false }),
+    FIRST_HOLDER => told(FIRST, Some(true)),
+    SECOND_HOLDER => told(SECOND, Some(true)),
+    MIXED_HOLDER => told(FIRST, Some(false)),
+    SILENT_HOLDER => told(FIRST, None),
     _ => {
       return (
         StatusCode::CONFLICT,
