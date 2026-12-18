@@ -68,11 +68,15 @@ async fn acting_account(
   asked.lock().expect("the record opens").supervisors.push(supervisor.clone());
   let told = match supervisor.as_str() {
     FIRST_HOLDER => {
-      json!({ "account": FIRST.parse::<i64>().expect("a number"), "personalTurn": true, "administrator": false })
+      json!({ "account": FIRST.parse::<i64>().expect("a number"), "personalRound": true, "administrator": false })
     }
-    SECOND_HOLDER => json!({ "account": SECOND, "personalTurn": true, "administrator": false }),
-    MIXED_HOLDER => json!({ "account": FIRST, "personalTurn": false, "administrator": false }),
-    SILENT_HOLDER => json!({ "account": FIRST, "administrator": false }),
+    SECOND_HOLDER => {
+      json!({ "account": SECOND.parse::<i64>().expect("a number"), "personalRound": true, "administrator": false })
+    }
+    MIXED_HOLDER => {
+      json!({ "account": FIRST.parse::<i64>().expect("a number"), "personalRound": false, "administrator": false })
+    }
+    SILENT_HOLDER => json!({ "account": FIRST.parse::<i64>().expect("a number"), "administrator": false }),
     _ => {
       return (
         StatusCode::CONFLICT,

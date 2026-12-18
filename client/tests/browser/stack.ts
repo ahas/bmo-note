@@ -150,7 +150,7 @@ function standInReceiver(): ReturnType<typeof Bun.serve> {
         return Response.json({ code: "unknown-supervisor", error: "none" }, { status: 404 });
       }
 
-      return Response.json({ supervisor: TOOL_HOLDER, account: 1, administrator: false, personalTurn: true });
+      return Response.json({ supervisor: TOOL_HOLDER, account: 1, administrator: false, personalRound: true });
     }
   });
 }

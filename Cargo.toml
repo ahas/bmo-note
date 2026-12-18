@@ -14,6 +14,7 @@ async-trait = "0.1.92"
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 base64 = "0.22.1"
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport" }
+receiver-client = { path = "../receiver/crates/receiver-client" }
 clap = { version = "4.6.7", features = ["derive", "env"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
 futures-util = "0.3.34"
@@ -60,6 +61,8 @@ bmo-app-service = { path = "../../base/app-sdk/crates/service" }
 bmo-app-transport.workspace = true
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console plugin contract.
 bmo-console-face = { path = "../../base/chat/console-face" }
+# The receiver's published client crate, for the type of its answers.
+receiver-client.workspace = true
 # The binary's command line.
 clap.workspace = true
 # The settings: the built-in defaults, the deployment's files and the environment, layered in that order.

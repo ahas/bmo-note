@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use serde::Deserialize;
+use receiver_client::ActingAccount;
 use serde_json::Value;
 
 use crate::settings::Settings;
@@ -53,24 +53,6 @@ impl fmt::Display for ReceiverError {
   }
 }
 
-/// What the receiver told of one supervisor.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Acting {
-  /// The account's id written out, which is the account key the note service knows the person by.
-  pub account: String,
-  /// Whether every word of the turn the supervisor is answering is that person's own; `None` where the receiver
-  /// answered no such thing, which stands for false: nothing is personal until it is said.
-  pub personal_turn: Option<bool>,
-}
-
-/// The receiver's answer to `GET /acting-account`; only what this reads.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Told {
-  account: Value,
-  personal_turn: Option<bool>,
-}
-
 /// The receiver at the address the settings name, with its token.
 pub struct Receiver {
   http: reqwest::Client,
@@ -107,7 +89,7 @@ impl Receiver {
 
   /// What `supervisor` acts as: its own owner account, never another's, beside the reading of the turn it is
   /// answering.
-  pub async fn acting_for(&self, supervisor: &str) -> Result<Acting, ReceiverError> {
+  pub async fn acting_for(&self, supervisor: &str) -> Result<ActingAccount, ReceiverError> {
     let unreached = |why: String| ReceiverError::Unreached(why);
     let request = |bearer: &str| {
       self
@@ -129,18 +111,6 @@ impl Receiver {
         error: named("error"),
       });
     }
-    let told: Told = serde_json::from_value(read).map_err(|why| unreached(why.to_string()))?;
-    let account = match &told.account {
-      Value::Number(number) => number.to_string(),
-      Value::String(text) => text.trim().to_owned(),
-      _ => String::new(),
-    };
-    if account.is_empty() {
-      return Err(unreached(format!("no account was answered for supervisor {supervisor}")));
-    }
-    Ok(Acting {
-      account,
-      personal_turn: told.personal_turn,
-    })
+    serde_json::from_value(read).map_err(|why| unreached(why.to_string()))
   }
 }
