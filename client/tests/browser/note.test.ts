@@ -229,6 +229,8 @@ describe.skipIf(!ready)("the note screen", () => {
     async () => {
       const page = await noteOpened("followed", "Follow", ["The reader's first line", "The reader's second line"]);
       const lines = editorOf(page).locator("p");
+      // A loading skeleton takes the alert role too, and is busy; what a failed save or follow raises is not.
+      const alerts = page.locator("[role=alert]:not([aria-busy])");
 
       // The reader's supervisor puts a line at the note's end with the hosted tool, against the version the tool
       // read: the same change of part of a note another window or a member makes.
@@ -248,7 +250,7 @@ describe.skipIf(!ready)("the note screen", () => {
       expect(await change("A line another writer put in")).toBe("changed");
       await editorOf(page).getByText("A line another writer put in", { exact: true }).waitFor({ timeout: STANDING_MS });
       await saved(page);
-      expect(await page.getByRole("alert").count()).toBe(0);
+      expect(await alerts.allTextContents()).toEqual([]);
 
       // The reader writes and, before the words are sent, another line lands from the other writer: both stand.
       await lines.first().click();
@@ -261,7 +263,7 @@ describe.skipIf(!ready)("the note screen", () => {
       const laid = ["The reader's first line, written now", "The reader's second line", "A line another writer put in", "A second line from the other writer"];
 
       expect(await lines.allTextContents()).toEqual(laid);
-      expect(await page.getByRole("alert").count()).toBe(0);
+      expect(await alerts.allTextContents()).toEqual([]);
 
       // What the screen shows is what the service holds.
       await page.reload();
