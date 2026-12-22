@@ -12,7 +12,9 @@ use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, patch};
 use sha2::{Digest, Sha256};
 
-use crate::api::{Answer, Reach, blob_answer, body, credential, json_answer, query, reach, stored_doc};
+use crate::api::{
+  Answer, Reach, blob_answer, body, credential, json_answer, query, reach, refuse_trashed, stored_doc,
+};
 use crate::app::App;
 use crate::callers::VIEWER;
 use crate::doc::without_comments;
@@ -42,24 +44,16 @@ pub fn routes() -> Router<Arc<App>> {
 fn owned(app: &App, headers: &HeaderMap, owner: Option<String>, id: &str) -> Answer<(Reach, NoteMeta)> {
   let reach = reach(app, headers, owner, id)?;
   reach.owns()?;
-  let live = app.store.meta(&reach.owner, id, Some(false)).map_err(ApiError::failed)?;
+  let live = app.store.meta(&reach.owner, id, false).map_err(ApiError::failed)?;
   let meta = match live {
     Some(meta) => meta,
     None => app
       .store
-      .meta(&reach.owner, id, Some(true))
+      .meta(&reach.owner, id, true)
       .map_err(ApiError::failed)?
       .ok_or_else(|| ApiError::not_found(format!("No note {id} stands.")))?,
   };
   Ok((reach, meta))
-}
-
-/// Refuses a write on a note standing in the trash.
-fn live(meta: &NoteMeta) -> Answer<()> {
-  match meta.deleted_at {
-    Some(_) => Err(ApiError::trashed(&meta.id)),
-    None => Ok(()),
-  }
 }
 
 fn publish_share(
@@ -130,7 +124,7 @@ async fn make_link(
   bytes: Bytes,
 ) -> Answer<Response> {
   let (reach, meta) = owned(&app, &headers, query(given)?.owner, &id)?;
-  live(&meta)?;
+  refuse_trashed(&meta)?;
   let given: NewLink = if bytes.is_empty() { NewLink::default() } else { body(&bytes)? };
   let now = now_ms();
   if given.expires_at.is_some_and(|end| end <= now) {
@@ -213,7 +207,7 @@ async fn add_members(
   bytes: Bytes,
 ) -> Answer<Json<Page<Member>>> {
   let (reach, meta) = owned(&app, &headers, query(given_query)?.owner, &id)?;
-  live(&meta)?;
+  refuse_trashed(&meta)?;
   let given: NewMembers = body(&bytes)?;
   let users = users_of(&given.users, &reach.owner)?;
   let items = app
@@ -234,7 +228,7 @@ async fn change_member(
   bytes: Bytes,
 ) -> Answer<Json<Member>> {
   let (reach, meta) = owned(&app, &headers, query(given_query)?.owner, &id)?;
-  live(&meta)?;
+  refuse_trashed(&meta)?;
   let given: MemberChange = body(&bytes)?;
   let member = app
     .store

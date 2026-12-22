@@ -397,28 +397,17 @@ impl Store {
     })
   }
 
-  /// One account's note with its document, where one stands at `id` and lives or rests in the trash as
-  /// `want_deleted` says.
-  pub fn note(&self, owner: &str, id: &str, want_deleted: Option<bool>) -> Result<Option<Row>, String> {
+  /// One account's note with its document, where one stands at `id` and rests in the trash or lives as
+  /// `trashed` says.
+  pub fn note(&self, owner: &str, id: &str, trashed: bool) -> Result<Option<Row>, String> {
     self.with(|connection| {
-      Ok(found(connection, owner, id)?.filter(|row| want_deleted == Some(row.meta.deleted_at.is_some())))
+      Ok(found(connection, owner, id)?.filter(|row| row.meta.deleted_at.is_some() == trashed))
     })
   }
 
-  /// One account's note metadata, where one stands at `id` and lives or rests in the trash as
-  /// `want_deleted` says.
-  pub fn meta(
-    &self,
-    owner: &str,
-    id: &str,
-    want_deleted: Option<bool>,
-  ) -> Result<Option<NoteMeta>, String> {
-    Ok(
-      self
-        .with(|connection| found(connection, owner, id))?
-        .filter(|row| want_deleted == Some(row.meta.deleted_at.is_some()))
-        .map(|row| row.meta),
-    )
+  /// The metadata of the note `note` would answer.
+  pub fn meta(&self, owner: &str, id: &str, trashed: bool) -> Result<Option<NoteMeta>, String> {
+    Ok(self.note(owner, id, trashed)?.map(|row| row.meta))
   }
 
   /// A note made, with its search row, in `folder` or in none. Answers its metadata and whether the row was

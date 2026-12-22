@@ -14,11 +14,12 @@ use bmo_console_face::OWNER_KEY_HEADER;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::api::{Answer, Credential, credential, query, stored_doc};
+use crate::api::{Answer, Credential, credential, header_text, query, stored_doc};
 use crate::app::App;
 use crate::doc::derived;
 use crate::error::ApiError;
-use crate::model::{note_reference as reference, now_ms, reference_parts as parts};
+use crate::model::{KEY_MAX, note_reference as reference, now_ms, reference_parts as parts};
+use crate::own::RECENT_CHANGE_MS;
 use crate::search::{index_query, indexed, terms};
 use crate::store::{Search, Views};
 use crate::wire::ListOrder;
@@ -49,11 +50,8 @@ fn reader(app: &App, headers: &HeaderMap) -> Answer<String> {
         .next("Call with the unit's key or the service token, and the reader in Owner-Key."),
     );
   }
-  headers
-    .get(OWNER_KEY_HEADER)
-    .and_then(|value| value.to_str().ok())
-    .map(str::trim)
-    .filter(|key| !key.is_empty() && key.chars().count() <= 200)
+  header_text(headers, OWNER_KEY_HEADER)
+    .filter(|key| key.chars().count() <= KEY_MAX)
     .map(str::to_owned)
     .ok_or_else(ApiError::no_owner)
 }
@@ -72,7 +70,7 @@ fn readable(app: &App, reader: &str, owner: &str, id: &str) -> Answer<Option<cra
   if owner != reader && app.store.permission(owner, id, reader).map_err(ApiError::failed)?.is_none() {
     return Ok(None);
   }
-  app.store.note(owner, id, Some(false)).map_err(ApiError::failed)
+  app.store.note(owner, id, false).map_err(ApiError::failed)
 }
 
 #[derive(Debug, Deserialize)]
@@ -115,7 +113,7 @@ async fn find(
       title_only: false,
       since: None,
       order: Default::default(),
-      recent_since: now_ms() - 7 * 24 * 60 * 60 * 1000,
+      recent_since: now_ms() - RECENT_CHANGE_MS,
       offset: 0,
       limit,
     };

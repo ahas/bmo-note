@@ -18,11 +18,10 @@ use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::Json;
 use axum::routing::post;
-use bmo_console_face::OWNER_ROLE_HEADER;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::api::{Answer, Credential, body, credential, query, reach};
+use crate::api::{Answer, Credential, body, credential, names_administrator, query, reach};
 use crate::app::App;
 use crate::callers;
 use crate::error::ApiError;
@@ -30,8 +29,6 @@ use crate::model::fresh_id;
 use crate::wire::NoteQuery;
 use crate::{declared, peers};
 
-/// The role a console caller names for the platform administrator.
-const ADMINISTRATOR: &str = "administrator";
 /// The source and the owner prefix every slot of the Agent is asked under.
 const SOURCE: &str = "note";
 /// The line a session of the role goes out on, whose system prompt is the instructions its caller hands in alone.
@@ -259,9 +256,8 @@ async fn asker(app: &App, agency: &Agency, headers: &HeaderMap, account: &str) -
     Credential::Service => false,
     Credential::Key(key) => callers::is_console(app, &key).await,
   };
-  let role = headers.get(OWNER_ROLE_HEADER).and_then(|value| value.to_str().ok()).map(str::trim);
   let named = app.settings.agent.supervisor.trim();
-  let administrator = console && role == Some(ADMINISTRATOR);
+  let administrator = console && names_administrator(headers);
   if !administrator || named.is_empty() {
     // Every reader asks under a supervisor of their own, the administrator among them where no other is named.
     let own = agency.supervisor_of_account(account).await.map_err(ApiError::unanswered)?;
@@ -301,7 +297,7 @@ async fn ask_agent(
   let reach = reach(&app, &headers, query(given)?.owner, &id)?;
   let row = app
     .store
-    .note(&reach.owner, &id, Some(false))
+    .note(&reach.owner, &id, false)
     .map_err(ApiError::failed)?
     .ok_or_else(|| ApiError::not_found(format!("No note {id} stands live.")))?;
   reach.writes()?;

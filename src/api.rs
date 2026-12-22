@@ -16,7 +16,7 @@ use axum::middleware;
 use axum::response::sse::{Event as Sent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post, put};
-use bmo_console_face::{ConsoleFace, OWNER_KEY_HEADER};
+use bmo_console_face::{ConsoleFace, OWNER_KEY_HEADER, OWNER_ROLE_HEADER};
 use futures_util::{StreamExt, stream};
 use serde::de::DeserializeOwned;
 
@@ -32,7 +32,7 @@ use crate::model::{
 use crate::own;
 use crate::relations;
 use crate::share;
-use crate::store::{Copied, Saved, Written, held_by};
+use crate::store::{Copied, Row, Saved, Written, held_by};
 use crate::wire::{
   Access, DeleteQuery, EventsQuery, Health, NewCopy, NewNote, Note, NoteChanged, NoteChanges, NoteEvent,
   NoteIcon, NoteMeta, NoteQuery, NoteSave, NotesQuery, Page, ReadQuery, StreamEvent,
@@ -121,6 +121,11 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
 
 pub(crate) fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
   headers.get(name)?.to_str().ok().map(str::trim).filter(|value| !value.is_empty())
+}
+
+/// Whether the call's `Owner-Role` names the platform administrator; the caller settles whose word it is.
+pub(crate) fn names_administrator(headers: &HeaderMap) -> bool {
+  header_text(headers, OWNER_ROLE_HEADER) == Some("administrator")
 }
 
 /// Whose credential a call carries.
@@ -408,15 +413,7 @@ async fn create_note(
 ) -> Answer<Response> {
   let caller = caller(&app, &headers, query(given_query)?.owner)?;
   let given: NewNote = body(&bytes)?;
-  let id = match given.id.as_deref() {
-    Some(id) if makeable_id(id) => id.to_owned(),
-    Some(_) => {
-      return Err(ApiError::bad_request(
-        "The id is not 1 to 64 letters, digits, - and _, or names a route.",
-      ));
-    }
-    None => fresh_id(),
-  };
+  let id = new_id(given.id.as_deref())?;
   let doc = checked(&given.doc, app.settings.notes.max_doc_bytes)?;
   let said = derived(&given.doc);
   let folder = given.folder.as_deref().map(str::trim).filter(|folder| !folder.is_empty());
@@ -451,7 +448,7 @@ async fn read_note(
   }
   let row = app
     .store
-    .note(&reach.owner, &id, Some(deleted))
+    .note(&reach.owner, &id, deleted)
     .map_err(ApiError::failed)?
     .ok_or_else(|| ApiError::not_found(format!("No note {id} stands where it was asked for.")))?;
   if given.opened.unwrap_or(false) && !deleted {
@@ -534,13 +531,7 @@ async fn change_note(
     return Err(ApiError::bad_request(format!("A call carries at most {CHANGES_MAX} block changes.")));
   }
   let title = given.title.as_deref().map(clean_title).transpose()?;
-  let stored = match app.store.note(&reach.owner, &id, Some(false)).map_err(ApiError::failed)? {
-    Some(row) => row,
-    None if app.store.meta(&reach.owner, &id, Some(true)).map_err(ApiError::failed)?.is_some() => {
-      return Err(ApiError::trashed(&id));
-    }
-    None => return Err(ApiError::not_found(format!("No note {id} stands."))),
-  };
+  let stored = live_note(&app, &reach.owner, &id)?;
   if given.version != stored.meta.version {
     return Ok(conflict_answer(&reach, stored.meta));
   }
@@ -592,7 +583,7 @@ async fn delete_note(
     let audience = audience(&app, &owner, &id)?;
     let purged = app.store.purge(&owner, &id).map_err(ApiError::failed)?;
     if !purged {
-      return Err(match app.store.meta(&owner, &id, Some(false)).map_err(ApiError::failed)? {
+      return Err(match app.store.meta(&owner, &id, false).map_err(ApiError::failed)? {
         Some(_) => ApiError::not_trashed(&id),
         None => ApiError::not_found(format!("No note {id} stands.")),
       });
@@ -608,10 +599,40 @@ async fn delete_note(
       Ok(StatusCode::NO_CONTENT.into_response())
     }
     // Already in the trash: the note stands where the call would have moved it.
-    None if app.store.meta(&owner, &id, Some(true)).map_err(ApiError::failed)?.is_some() => {
+    None if app.store.meta(&owner, &id, true).map_err(ApiError::failed)?.is_some() => {
       Ok(StatusCode::NO_CONTENT.into_response())
     }
     None => Err(ApiError::not_found(format!("No note {id} stands."))),
+  }
+}
+
+/// The id a new note takes: the one the writer names, where a note can be made at it, else a fresh one.
+fn new_id(given: Option<&str>) -> Answer<String> {
+  match given {
+    Some(id) if makeable_id(id) => Ok(id.to_owned()),
+    Some(_) => Err(ApiError::bad_request(
+      "The id is not 1 to 64 letters, digits, - and _, or names a route.",
+    )),
+    None => Ok(fresh_id()),
+  }
+}
+
+/// The live note `owner` holds at `id`: refused as `trashed` where it rests in the trash, else not found.
+pub(crate) fn live_note(app: &App, owner: &str, id: &str) -> Answer<Row> {
+  if let Some(row) = app.store.note(owner, id, false).map_err(ApiError::failed)? {
+    return Ok(row);
+  }
+  if app.store.meta(owner, id, true).map_err(ApiError::failed)?.is_some() {
+    return Err(ApiError::trashed(id));
+  }
+  Err(ApiError::not_found(format!("No note {id} stands.")))
+}
+
+/// Refuses a write on a note standing in the trash.
+pub(crate) fn refuse_trashed(meta: &NoteMeta) -> Answer<()> {
+  match meta.deleted_at {
+    Some(_) => Err(ApiError::trashed(&meta.id)),
+    None => Ok(()),
   }
 }
 
@@ -665,19 +686,11 @@ async fn duplicate_note(
 ) -> Answer<Response> {
   let reach = reach(&app, &headers, query(given_query)?.owner, &id)?;
   let given: NewCopy = body(&bytes)?;
-  let copy = match given.id.as_deref() {
-    Some(copy) if makeable_id(copy) => copy.to_owned(),
-    Some(_) => {
-      return Err(ApiError::bad_request(
-        "The id is not 1 to 64 letters, digits, - and _, or names a route.",
-      ));
-    }
-    None => fresh_id(),
-  };
+  let copy = new_id(given.id.as_deref())?;
   let title = clean_title(&given.title)?;
   let source = app
     .store
-    .note(&reach.owner, &id, Some(false))
+    .note(&reach.owner, &id, false)
     .map_err(ApiError::failed)?
     .ok_or_else(|| ApiError::not_found(format!("No note {id} stands live.")))?;
   // The copy is the source's document under the copy's title, its comment marks taken off: a copy
@@ -705,7 +718,7 @@ async fn backlinks(
   given: Result<Query<NoteQuery>, QueryRejection>,
 ) -> Answer<Json<Page<NoteMeta>>> {
   let reach = reach(&app, &headers, query(given)?.owner, &id)?;
-  if app.store.meta(&reach.owner, &id, Some(false)).map_err(ApiError::failed)?.is_none() {
+  if app.store.meta(&reach.owner, &id, false).map_err(ApiError::failed)?.is_none() {
     return Err(ApiError::not_found(format!("No note {id} stands live.")));
   }
   let items = app.store.backlinks(&reach.account, &reach.owner, &id).map_err(ApiError::failed)?;
@@ -731,13 +744,7 @@ async fn put_blob(
   if !mime.starts_with("image/") {
     return Err(ApiError::bad_request("The body must name its type as an image."));
   }
-  match app.store.meta(&reach.owner, &note, Some(false)).map_err(ApiError::failed)? {
-    Some(_) => {}
-    None if app.store.meta(&reach.owner, &note, Some(true)).map_err(ApiError::failed)?.is_some() => {
-      return Err(ApiError::trashed(&note));
-    }
-    None => return Err(ApiError::not_found(format!("No note {note} stands."))),
-  }
+  live_note(&app, &reach.owner, &note)?;
   // The body is read here, at the cap, so a store of the note's own account sees no more than the
   // cap's bytes and the refusal carries the store's code whatever the call declared.
   let max = app.settings.notes.max_blob_bytes;

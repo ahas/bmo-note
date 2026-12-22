@@ -58,7 +58,7 @@ fn an_install_at_the_last_release_before_the_baseline_is_read_as_it_stands() {
 
   for _ in 0..2 {
     let store = Store::open(&path).expect("the store opens");
-    let meta = store.meta("1", "kept", Some(false)).expect("a read").expect("the note");
+    let meta = store.meta("1", "kept", false).expect("a read").expect("the note");
     assert_eq!((meta.title.as_str(), meta.version, meta.folder), ("Kept", 3, None));
     assert_eq!(store.foreign_documents(), 1, "a document of another format is left as it stands");
     drop(store);

@@ -13,7 +13,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get};
 
-use crate::api::{Answer, Caller, body, caller, json_answer, query};
+use crate::api::{Answer, Caller, body, caller, json_answer, live_note, query};
 use crate::app::App;
 use crate::doc::LINE_WORDS_MAX;
 use crate::error::ApiError;
@@ -34,7 +34,7 @@ const FOUND_DEFAULT: i64 = 20;
 const FOUND_MAX: i64 = 50;
 
 /// How far back a change counts as recent to a search's best match.
-const RECENT_CHANGE_MS: i64 = 7 * 24 * 60 * 60 * 1000;
+pub(crate) const RECENT_CHANGE_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 
 /// The routes of the reader's own bookmarks, what they opened, and the search.
 pub fn routes() -> Router<Arc<App>> {
@@ -138,14 +138,12 @@ async fn add_bookmark(
 /// Refuses a note the account does not read live: its own in the trash is `trashed`, anything else stands
 /// as no note at all.
 fn reads_live(app: &App, account: &str, owner: &str, note: &str) -> Answer<()> {
-  let live = app.store.meta(owner, note, Some(false)).map_err(ApiError::failed)?.is_some();
-  let reads =
-    owner == account || app.store.permission(owner, note, account).map_err(ApiError::failed)?.is_some();
-  if live && reads {
-    return Ok(());
+  if owner == account {
+    return live_note(app, owner, note).map(|_| ());
   }
-  if owner == account && app.store.meta(owner, note, Some(true)).map_err(ApiError::failed)?.is_some() {
-    return Err(ApiError::trashed(note));
+  let live = app.store.meta(owner, note, false).map_err(ApiError::failed)?.is_some();
+  if live && app.store.permission(owner, note, account).map_err(ApiError::failed)?.is_some() {
+    return Ok(());
   }
   Err(ApiError::not_found(format!("No note {note} stands.")))
 }

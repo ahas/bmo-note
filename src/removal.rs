@@ -7,15 +7,11 @@ use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::routing::{delete, get};
 use axum::{Json, Router};
-use bmo_console_face::OWNER_ROLE_HEADER;
 use serde_json::{Value, json};
 
-use crate::api::{Answer, Credential, audience, credential, publish_note};
+use crate::api::{Answer, Credential, audience, credential, names_administrator, publish_note};
 use crate::app::App;
 use crate::error::ApiError;
-
-/// The role a console call names to reach a removal.
-const ADMINISTRATOR: &str = "administrator";
 
 /// The removal routes, outside the screens' guard.
 pub fn routes() -> Router<Arc<App>> {
@@ -33,8 +29,7 @@ fn administrator(app: &App, headers: &HeaderMap) -> Answer<()> {
   if credential(app, headers)? != Credential::Console {
     return Ok(());
   }
-  let role = headers.get(OWNER_ROLE_HEADER).and_then(|value| value.to_str().ok()).map(str::trim);
-  if role == Some(ADMINISTRATOR) {
+  if names_administrator(headers) {
     Ok(())
   } else {
     Err(

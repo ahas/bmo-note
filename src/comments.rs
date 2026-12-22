@@ -13,7 +13,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, patch, post};
 
-use crate::api::{Answer, Reach, audience, body, json_answer, query, reach, stored_doc};
+use crate::api::{Answer, Reach, audience, body, json_answer, query, reach, refuse_trashed, stored_doc};
 use crate::app::App;
 use crate::doc::threads as marked;
 use crate::error::ApiError;
@@ -42,10 +42,10 @@ fn reached(
   let reach = reach(app, headers, owner, id)?;
   let row = app
     .store
-    .note(&reach.owner, id, Some(false))
+    .note(&reach.owner, id, false)
     .map_err(ApiError::failed)?
     .or(if reach.access == Access::Owner {
-      app.store.note(&reach.owner, id, Some(true)).map_err(ApiError::failed)?
+      app.store.note(&reach.owner, id, true).map_err(ApiError::failed)?
     } else {
       None
     })
@@ -56,10 +56,7 @@ fn reached(
 /// Refuses a write on a note in the trash, and a caller whose share opens no writes.
 fn writable(reach: &Reach, meta: &NoteMeta) -> Answer<()> {
   reach.writes()?;
-  match meta.deleted_at {
-    Some(_) => Err(ApiError::trashed(&meta.id)),
-    None => Ok(()),
-  }
+  refuse_trashed(meta)
 }
 
 /// Whether the note's stored document carries a mark of each thread; a stored document that does not read is
