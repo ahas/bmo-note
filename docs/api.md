@@ -39,6 +39,7 @@ with what the note's design (`relations.toml`, declared at each start under the 
 
 | routes | the key's unit holds | the person |
 |---|---|---|
+| `/links/*` | `viewer` on `note/link-read:root`, asked of the key alone | named by `Owner-Key` |
 | `/project-source/*` | `viewer` on `note/source:*` | named by `Owner-Key` |
 | the share reads | `viewer` on `note/link:*` | none |
 | the removal routes | on `note/removal:*`, `viewer` to read and `editor` to remove | named by `Owner-Key` where the caller names one |
@@ -433,20 +434,19 @@ A token that opens nothing, an ended link's, an unknown one's, one whose note st
 relation was taken away, is 404 `not-found`; where the account service is not named or does not answer for the
 relation, 503 `access-unchecked`.
 
-## As a project's source
+## Linked notes
 
-The note service answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
-project links a note and its screen and agents read it. The three reads stand under `/project-source`, each called
-with the service token or a unit's key (「Who calls」) and the reader's account in `Owner-Key`, and each answers only
-the notes that reader reads:
-their own live notes and the live notes shared with them. A note's reference is `<owner>:<id>`, and its one kind is
-`note`.
+The note service attaches as bmo-app-sdk's `docs/attach.md` states: it offers the one kind `note`, declared in
+`bmo-app.toml`, and answers the three reads under `/links`, each called with the service token or a unit's key
+(「Who calls」) and the reader's account in `Owner-Key`, and each answers only the notes that reader reads: their own
+live notes and the live notes shared with them. A note's reference is `<owner>:<id>`. The same reads also stand under
+`/project-source`, for bmo-project's source contract.
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/project-source/find?kind=&q=&limit=` | The reader's notes whose title or text holds `q`, best first as the search ranks them, or the reader's own newest changed where `q` names nothing — `items`, each `ref` and `title`; at most 50, 20 where no limit is given |
-| POST | `/project-source/resolve` | For `refs` (at most 200), each `ref` with `state`: `ok` with `title`, `icon`, `changedAt` and `path`, the console path that opens it; `gone` for the reader's own note that no longer lives; `refused` for any other note, whatever stands at its reference |
-| GET | `/project-source/read?ref=` | The note's title and text as plain text, `text` and `truncated`, at most 100,000 characters; 403 where the reader does not read it |
+| GET | `/links/find?kind=&q=&limit=` | The reader's notes whose title or text holds `q`, best first as the search ranks them, or the reader's own newest changed where `q` names nothing — `items`, each `ref` and `title`; at most 50, 20 where no limit is given |
+| POST | `/links/resolve` | For `refs` (at most 200), each `ref` with `state`: `ok` with `title`, `icon`, `changedAt` and `path`, the console path that opens it; `gone` for the reader's own note that no longer lives; `refused` for any other note, whatever stands at its reference |
+| GET | `/links/read?ref=` | The note's title and text as plain text, `text` and `truncated`, at most 100,000 characters; 403 where the reader does not read it |
 
 A call carrying the console credential is refused 403: the contract is a unit's, never a screen's.
 
@@ -631,6 +631,7 @@ this service alike, and under the token the settings hold where that is refused.
 | agency | `POST /sessions`, `POST /sessions/{sessionId}/messages` | the ask's session on the slot, continuing a talk's session where one is kept, and its one send |
 | the account service | `GET /users/search?q=&limit=` | the people of the reader's directory a search finds |
 | the account service | `POST /relations/check`, `PUT /relations`, `DELETE /relations` | whether `system:root` views `note/stream:events`, which the console's own read of the stream asks, and the owner tuple the service writes for it when it starts; whether the person a console reader's key names owns `note/account:<key>`, written first; a share link's relation, written, asked and removed |
+| the account service | `PUT /attachments` | what the note offers to be linked, stated at start by the service skeleton at the address `env/web.env` names (bmo-app-sdk's `docs/attach.md`) |
 | the account service | `POST /callers/check`, `PUT /relations/designed` | what the unit behind a caller's key holds (「Who calls」), and the note's own design, declared at start |
 
 The hosted tool, a process of its own, calls the receiver, `GET /acting-account?supervisor=`, for whom a call acts

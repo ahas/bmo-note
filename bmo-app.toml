@@ -21,6 +21,17 @@ base_libraries = ["bmo-app-transport", "bmo-console-face", "receiver-client"]
 shared_versions = "bmo-chat"
 test_setup = ["cd client && bun scripts/install.ts"]
 
+# What the note tells the account service it offers (bmo-app-sdk's docs/attach.md); the skeleton states it as the
+# service starts.
+[attach]
+name = { en = "Notes", ko = "노트" }
+icon = "i-material-symbols-edit-note-outline"
+
+[[attach.links]]
+kind = "note"
+name = { en = "Note", ko = "노트" }
+icon = "i-material-symbols-sticky-note-2-outline"
+
 # The hosted tool (docs/api.md, 「The hosted tool」): `tools/note`, placed and registered at every release.
 [tool]
 name = "note"

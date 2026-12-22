@@ -1,4 +1,4 @@
-//! The note service as a project's source (`docs/api.md`, 「As a project's source」): the three reads answer the
+//! The note service as a project's source (`docs/api.md`, 「Linked notes」): the three reads answer the
 //! reader `Owner-Key` names, and nothing of a note that reader does not read.
 
 use axum::http::StatusCode;

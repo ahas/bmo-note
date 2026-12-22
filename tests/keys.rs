@@ -8,13 +8,14 @@ use reqwest::Method;
 use serde_json::{Value, json};
 
 use crate::standin::{
-  KEY_ACTING, KEY_AGENCY, KEY_PROJECT, KEY_TESTBED, KEY_UNKNOWN, KEY_WEB, Stood, Tuple, keyed_settings,
+  KEY_ACTING, KEY_AGENCY, KEY_PROJECT, KEY_STRANGER, KEY_TESTBED, KEY_UNKNOWN, KEY_WEB, Stood, Tuple, keyed_settings,
   stand_designed,
 };
 use crate::support::{CONSOLE, Ran, Scratch, TOKEN, answered, held_port, sample_doc};
 
 const OWNER: &str = "7";
 const ADMINISTRATOR: &str = "1";
+const OTHER: &str = "8";
 const SOURCE: &str = "/project-source/find";
 
 /// The service over an account service holding the note's own declaration, the owner's note `n1` standing.
@@ -90,6 +91,29 @@ impl Served {
     assert_eq!(status, StatusCode::CREATED, "{link}");
 
     link["token"].as_str().expect("the link names its token").to_owned()
+  }
+}
+
+#[tokio::test]
+async fn a_unit_no_line_names_reads_the_named_readers_linked_notes_and_nothing_else() {
+  let served = served("linked").await;
+  let manifest = bmo_app_service::manifest!().expect("the manifest reads");
+  let kind = &manifest.attach.expect("the note attaches").links[0].kind;
+  let find = format!("/links/find?kind={kind}");
+
+  let (status, found) = served.ask(Method::GET, &find, KEY_STRANGER, Some(OWNER), None).await;
+  assert_eq!((status, &found["items"][0]["ref"]), (StatusCode::OK, &json!("7:n1")), "{found}");
+  let resolving = json!({ "refs": ["7:n1"] });
+  let (_, theirs) =
+    served.ask(Method::POST, "/links/resolve", KEY_STRANGER, Some(OTHER), Some(resolving)).await;
+  assert_eq!(theirs["items"][0], json!({ "ref": "7:n1", "state": "refused" }));
+  assert_eq!(served.status(Method::GET, "/links/read?ref=7:n1", KEY_STRANGER, Some(OWNER)).await, 200);
+  assert_eq!(served.status(Method::GET, "/links/read?ref=7:n1", KEY_STRANGER, Some(OTHER)).await, 403);
+
+  assert_eq!(served.status(Method::GET, &find, KEY_UNKNOWN, Some(OWNER)).await, 403);
+  assert_eq!(served.status(Method::GET, &find, KEY_STRANGER, None).await, 403);
+  for path in ["/notes", "/notes/n1", SOURCE, "/events", "/shares/some-token", "/health"] {
+    assert_eq!(served.status(Method::GET, path, KEY_STRANGER, Some(OWNER)).await, 403, "{path}");
   }
 }
 

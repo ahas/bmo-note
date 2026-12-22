@@ -1,6 +1,7 @@
-//! The note service as a project's source (`docs/api.md`, 「As a project's source」): the three reads bmo-project's
-//! source contract asks, each for the reader the call, under the service token or a unit's key, names in `Owner-Key`, answering only the notes
-//! that reader reads — their own live notes and the live notes shared with them.
+//! The notes another unit links (`docs/api.md`, 「Linked notes」): the three reads of bmo-app-sdk's attach contract,
+//! each for the reader the call, under the service token or a unit's key, names in `Owner-Key`, answering only the
+//! notes that reader reads — their own live notes and the live notes shared with them. They also stand under the
+//! project source's base.
 
 use std::sync::Arc;
 
@@ -24,9 +25,11 @@ use crate::search::{index_query, indexed, terms};
 use crate::store::{Search, Views};
 use crate::wire::ListOrder;
 
-/// The base the three reads stand under.
-pub const BASE: &str = "/project-source";
-/// The one kind of thing the note service lets a project link.
+/// The base the attach contract names for the three reads.
+pub const LINKS_BASE: &str = "/links";
+/// The base the project unit's source contract reads them at.
+pub const SOURCE_BASE: &str = "/project-source";
+/// The one kind of thing the note service lets another unit link.
 pub const KIND: &str = "note";
 
 /// The most a find answers.
@@ -35,18 +38,20 @@ const FIND_MAX: i64 = 50;
 const READ_MAX: usize = 100_000;
 
 pub fn routes() -> Router<Arc<App>> {
-  Router::new()
-    .route(&format!("{BASE}/find"), get(find))
-    .route(&format!("{BASE}/resolve"), post(resolve))
-    .route(&format!("{BASE}/read"), get(read))
+  [LINKS_BASE, SOURCE_BASE].into_iter().fold(Router::new(), |router, base| {
+    router
+      .route(&format!("{base}/find"), get(find))
+      .route(&format!("{base}/resolve"), post(resolve))
+      .route(&format!("{base}/read"), get(read))
+  })
 }
 
-/// The reader a source call names: the service token or a unit's key, and the reader's account in `Owner-Key`.
+/// The reader a linked read names: the service token or a unit's key, and the reader's account in `Owner-Key`.
 fn reader(app: &App, headers: &HeaderMap) -> Answer<String> {
   if credential(app, headers)? == Credential::Console {
     return Err(
-      ApiError::forbidden("A project source read takes the service token or a unit's key.")
-        .who_may("bmo-project, with its own key or the service token")
+      ApiError::forbidden("A linked note read takes the service token or a unit's key.")
+        .who_may("a unit, with its own key or the service token")
         .next("Call with the unit's key or the service token, and the reader in Owner-Key."),
     );
   }
@@ -80,7 +85,7 @@ struct FindQuery {
   limit: Option<i64>,
 }
 
-/// `GET /project-source/find`: the reader's notes matching the words, best first; with no words, newest changed.
+/// `GET /links/find`: the reader's notes matching the words, best first; with no words, newest changed.
 async fn find(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -138,7 +143,7 @@ struct Resolving {
   refs: Vec<String>,
 }
 
-/// `POST /project-source/resolve`: each reference as the reader may see it — `ok` with its title, change moment and
+/// `POST /links/resolve`: each reference as the reader may see it — `ok` with its title, change moment and
 /// the path that opens it, `gone` for the reader's own note that no longer lives, `refused` for any other.
 async fn resolve(
   State(app): State<Arc<App>>,
@@ -177,7 +182,7 @@ struct ReadQuery {
   reference: String,
 }
 
-/// `GET /project-source/read`: the note's text as the reader reads it, its title first.
+/// `GET /links/read`: the note's text as the reader reads it, its title first.
 async fn read(
   State(app): State<Arc<App>>,
   headers: HeaderMap,

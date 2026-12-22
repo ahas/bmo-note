@@ -24,6 +24,8 @@ pub const EDITOR: &str = "editor";
 pub const SCREENS: &str = "note/screen:*";
 /// The three reads of a project's source.
 pub const SOURCES: &str = "note/source:*";
+/// The three reads of a linked note, judged on the key alone.
+pub const LINK_READS: &str = "note/link-read:root";
 /// The reads a share link's holder makes.
 pub const LINKS: &str = "note/link:*";
 /// The removal of an account or a unit.
@@ -62,6 +64,9 @@ async fn judged(app: &App, key: &str, request: &Parts) -> Answer<()> {
     (VIEWER, LINKS, None)
   } else if path.starts_with("/accounts/") || path.starts_with("/org-units/") {
     (changing, REMOVAL, named()?)
+  } else if path.starts_with("/links/") {
+    needed()?;
+    (VIEWER, LINK_READS, None)
   } else if path.starts_with("/project-source/") {
     (VIEWER, SOURCES, Some(needed()?))
   } else {

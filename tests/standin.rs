@@ -25,6 +25,8 @@ pub const KEY_PROJECT: &str = "key-project";
 pub const KEY_TESTBED: &str = "key-testbed";
 /// A unit that acts for every person and holds no line of the note's.
 pub const KEY_ACTING: &str = "key-acting";
+/// A unit no line of the note's names and that acts for nobody.
+pub const KEY_STRANGER: &str = "key-stranger";
 /// A key the account service does not know.
 pub const KEY_UNKNOWN: &str = "key-unknown";
 
@@ -82,7 +84,7 @@ impl Accounts {
       let implied = held == relation
         || (relation != "act_for" && (held == "owner" || (held == "editor" && relation == "viewer")));
 
-      who == subject && implied && (on == object || on == kind)
+      (who == subject || (who == "service:*" && subject.starts_with("service:"))) && implied && (on == object || on == kind)
     })
   }
 
@@ -244,6 +246,7 @@ pub async fn stand_accounts() -> (String, Stood) {
     (KEY_PROJECT, "project"),
     (KEY_TESTBED, "testbed"),
     (KEY_ACTING, "acting"),
+    (KEY_STRANGER, "shelf"),
   ]
   .into_iter()
   .map(|(key, unit)| (key.to_owned(), unit.to_owned()))
