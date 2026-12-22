@@ -4,7 +4,6 @@
     "action": {
       "apply": "適用",
       "apply_all": "すべて適用",
-      "cancel": "キャンセル",
       "close": "閉じる",
       "image": "画像",
       "leave": "移動する",
@@ -49,9 +48,7 @@
       "saved": "保存済み",
       "saving": "保存中…",
       "toolbar": "書式",
-      "trashed": "削除済み",
       "untitled": "無題",
-      "words": "語",
       "you": "自分",
       "edited": "{time} に編集",
       "shared_by": "共有者: {name}",
@@ -65,7 +62,6 @@
       "in_trash": "このノートはゴミ箱にあります。",
       "picked_icon": "アイコン",
       "list": "ノート一覧",
-      "width": "一覧の幅",
       "selection_bar": "選択ツールバー",
       "agent": "Agent",
       "line_gone": "削除された行",
@@ -149,7 +145,6 @@
       "bad-doc": "ノートの内容を読み直せなかったため、保存できませんでした。",
       "create_failed": "ノートを作成できませんでした。",
       "image_failed": "画像を追加できませんでした。",
-      "list_failed": "ノートを読み込めませんでした。",
       "read_failed": "このノートを読み込めませんでした。",
       "too-large": "このノートは保存できるサイズを超えています。",
       "copy_failed": "リンクをコピーできませんでした。",
@@ -230,10 +225,7 @@
       "span_today": "今日",
       "span_7d": "過去 7 日間",
       "span_30d": "過去 30 日間",
-      "views": "範囲",
       "span": "編集日",
-      "move": "移動",
-      "open": "開く",
       "new_tab": "新しいタブで開く",
       "recent_failed": "最近開いたノートを読み込めませんでした。"
     },
@@ -279,8 +271,7 @@
     "folder": {
       "name": "フォルダー名",
       "new_name": "新しいフォルダー",
-      "top": "最上位",
-      "mark": "フォルダー"
+      "top": "最上位"
     }
   }
 }

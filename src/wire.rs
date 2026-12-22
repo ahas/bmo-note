@@ -427,7 +427,7 @@ pub struct DeleteQuery {
   pub owner: Option<String>,
 }
 
-/// A page of members.
+/// A page of a list.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Page<T> {
   pub items: Vec<T>,
@@ -442,15 +442,6 @@ pub struct Health {
   /// Null when ready.
   pub reason: Option<String>,
   pub version: String,
-}
-
-/// A failure.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct WireError {
-  /// kebab-case.
-  pub code: String,
-  /// An English sentence.
-  pub error: String,
 }
 
 /// One event the service publishes.
@@ -472,7 +463,7 @@ pub struct EventsQuery {
   /// Comma-separated kinds.
   #[serde(default)]
   pub kinds: Option<String>,
-  /// The most events a page holds, 50 where none is given, at most 500.
+  /// The most events a page holds, 50 where none is given, at most 200.
   #[serde(default)]
   pub limit: Option<i64>,
 }

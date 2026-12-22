@@ -123,11 +123,6 @@ export function linesOf(rows: Row[]): string[] {
   return rows.map(lineOf);
 }
 
-/** The answer's text as rows: every line reads, blank or all, into one block. */
-export function rowsOf(lines: string[]): Row[] {
-  return lines.map(rowOf);
-}
-
 /** Whether a plain paragraph's words would read as a mark, so a backslash must stand before them. */
 function readsAsMark(body: string): boolean {
   // `[[title]]` leads the talk's answer when it renames the note, so a paragraph whose words open with

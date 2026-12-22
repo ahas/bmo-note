@@ -41,7 +41,7 @@ async fn an_image_stands_with_its_note_and_reads_back() {
   let (_scratch, ran) = running("stand").await;
   made(&ran, "1", "n1", "Imaged").await;
 
-  // A BlockSuite key with its base64 padding rides the route whole.
+  // A blob key with base64 padding rides the route whole.
   let (status, _) = put(&ran, "1", "n1", "k=q==", "image/png", image(8)).await;
   assert_eq!(status, StatusCode::NO_CONTENT);
 

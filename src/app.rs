@@ -1,6 +1,6 @@
-//! The service as it runs: its settings, its note store and the events it publishes. It reaches agency alone,
-//! for the Agent's asks (`docs/api.md`, 「Calls the note service makes」), and nothing it is unready for beyond
-//! the store standing open.
+//! The service as it runs: its settings, its note store and the events it publishes. It reaches agency, for the
+//! Agent's asks, and the account service (`docs/api.md`, 「Calls the note service makes」), and it is unready for
+//! nothing beyond the store standing open.
 
 use std::sync::Arc;
 

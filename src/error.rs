@@ -2,7 +2,7 @@
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use bmo_app_service::{Refusal, Refused};
+use bmo_app_service::Refusal;
 
 /// Every code the service answers, each with its status and what it means.
 pub const CODES: [(&str, u16, &str); 22] = [
@@ -164,25 +164,6 @@ impl ApiError {
 
   pub fn failed(error: impl Into<String>) -> Self {
     Self::of("failed", error)
-  }
-}
-
-impl From<Refused> for ApiError {
-  fn from(refused: Refused) -> Self {
-    let Refusal {
-      code,
-      error,
-      who_may,
-      next,
-    } = refused.refusal;
-
-    Self {
-      status: refused.status.as_u16(),
-      code,
-      error,
-      who_may,
-      next,
-    }
   }
 }
 

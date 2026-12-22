@@ -1,5 +1,5 @@
-// What a note holds, for its standing line: the words of its title and blocks and the bytes the service
-// stores, and the moments and sizes the bar writes.
+// What a note's standing line writes: the words of its title and blocks, counted here, and the moments and
+// sizes the bar writes.
 
 import { wordsOf } from "./rows";
 

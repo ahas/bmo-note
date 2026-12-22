@@ -4,7 +4,6 @@
     "action": {
       "apply": "应用",
       "apply_all": "全部应用",
-      "cancel": "取消",
       "close": "关闭",
       "image": "图片",
       "leave": "离开",
@@ -49,9 +48,7 @@
       "saved": "已保存",
       "saving": "正在保存…",
       "toolbar": "格式",
-      "trashed": "已删除",
       "untitled": "无标题",
-      "words": "字",
       "you": "我",
       "edited": "编辑于 {time}",
       "shared_by": "分享者：{name}",
@@ -65,7 +62,6 @@
       "in_trash": "此笔记在回收站中。",
       "picked_icon": "图标",
       "list": "笔记列表",
-      "width": "列表宽度",
       "selection_bar": "选中工具栏",
       "agent": "Agent",
       "line_gone": "已删除的行",
@@ -149,7 +145,6 @@
       "bad-doc": "无法重新读取笔记内容，保存失败。",
       "create_failed": "无法创建笔记。",
       "image_failed": "无法添加图片。",
-      "list_failed": "无法加载笔记。",
       "read_failed": "无法加载此笔记。",
       "too-large": "此笔记超出了可保存的大小。",
       "copy_failed": "无法复制链接。",
@@ -230,10 +225,7 @@
       "span_today": "今天",
       "span_7d": "最近 7 天",
       "span_30d": "最近 30 天",
-      "views": "范围",
       "span": "编辑时间",
-      "move": "移动",
-      "open": "打开",
       "new_tab": "在新标签页中打开",
       "recent_failed": "无法读取最近打开的笔记。"
     },
@@ -279,8 +271,7 @@
     "folder": {
       "name": "文件夹名称",
       "new_name": "新建文件夹",
-      "top": "顶层",
-      "mark": "文件夹"
+      "top": "顶层"
     }
   }
 }

@@ -4,7 +4,6 @@
     "action": {
       "apply": "Apply",
       "apply_all": "Apply all",
-      "cancel": "Cancel",
       "close": "Close",
       "image": "Image",
       "leave": "Leave",
@@ -49,9 +48,7 @@
       "saved": "Saved",
       "saving": "Saving…",
       "toolbar": "Format",
-      "trashed": "Deleted",
       "untitled": "Untitled",
-      "words": "words",
       "you": "You",
       "edited": "Edited {time}",
       "shared_by": "Shared by {name}",
@@ -65,7 +62,6 @@
       "in_trash": "This note is in the trash.",
       "picked_icon": "Icon",
       "list": "Notes",
-      "width": "List width",
       "selection_bar": "Selection",
       "agent": "Agent",
       "line_gone": "Deleted line",
@@ -149,7 +145,6 @@
       "bad-doc": "The note could not be read back, so the save did not go.",
       "create_failed": "The note could not be created.",
       "image_failed": "The image could not be added.",
-      "list_failed": "The notes could not be read.",
       "read_failed": "This note could not be read.",
       "too-large": "This note is past the size the store keeps.",
       "copy_failed": "The link could not be copied.",
@@ -230,10 +225,7 @@
       "span_today": "Today",
       "span_7d": "Last 7 days",
       "span_30d": "Last 30 days",
-      "views": "Where",
       "span": "Edited",
-      "move": "Move",
-      "open": "Open",
       "new_tab": "Open in a new tab",
       "recent_failed": "The recently opened notes could not be read."
     },
@@ -279,8 +271,7 @@
     "folder": {
       "name": "Folder name",
       "new_name": "New folder",
-      "top": "Top level",
-      "mark": "Folder"
+      "top": "Top level"
     }
   }
 }

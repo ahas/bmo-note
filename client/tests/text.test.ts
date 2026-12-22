@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { lineOf, opaqueLine, opaqueRow, rowOf, rowsOf, linesOf } from "../app/domain/text";
+import { lineOf, opaqueLine, opaqueRow, rowOf, linesOf } from "../app/domain/text";
 
 import type { Row } from "../app/domain/text";
 
@@ -27,7 +27,7 @@ describe("lineOf / rowOf", () => {
       { kind: "text", text: "", indent: 0 }
     ];
 
-    expect(rowsOf(linesOf(rows))).toEqual(rows);
+    expect(linesOf(rows).map(rowOf)).toEqual(rows);
   });
 
   test("the text of a line holds no raw newline, tab, or bare edge space", () => {
@@ -44,7 +44,7 @@ describe("lineOf / rowOf", () => {
       const line = lineOf(row);
 
       expect(line).not.toContain("\n");
-      expect(rowsOf([line])[0]).toEqual(row);
+      expect(rowOf(line)).toEqual(row);
     }
   });
 

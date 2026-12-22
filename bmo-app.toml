@@ -7,7 +7,7 @@ app = 1
 name = "bmo-note"
 # The namespace the unit's objects and its key stand in at the account service.
 namespace = "note"
-description = "editable BlockSuite notes kept as binary documents, shown in the console"
+description = "editable TipTap notes with links and comments, shown in the console"
 env_prefix = "BMO_NOTE"
 deploy_root = "~/.local/share/bmo-note"
 data_root = "~/.local/share/bmo/data"

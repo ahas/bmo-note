@@ -4,7 +4,6 @@
     "action": {
       "apply": "적용",
       "apply_all": "전체 적용",
-      "cancel": "취소",
       "close": "닫기",
       "image": "이미지",
       "leave": "나가기",
@@ -49,9 +48,7 @@
       "saved": "저장됨",
       "saving": "저장 중…",
       "toolbar": "형식",
-      "trashed": "삭제됨",
       "untitled": "제목 없음",
-      "words": "단어",
       "you": "나",
       "edited": "{time} 수정",
       "shared_by": "공유한 사람: {name}",
@@ -65,7 +62,6 @@
       "in_trash": "휴지통에 있는 노트입니다.",
       "picked_icon": "아이콘",
       "list": "노트 목록",
-      "width": "목록 너비",
       "selection_bar": "선택 툴바",
       "agent": "Agent",
       "line_gone": "삭제된 줄",
@@ -149,7 +145,6 @@
       "bad-doc": "노트 내용을 다시 읽을 수 없어 저장하지 못했습니다.",
       "create_failed": "노트를 만들지 못했습니다.",
       "image_failed": "이미지를 추가하지 못했습니다.",
-      "list_failed": "노트를 불러오지 못했습니다.",
       "read_failed": "이 노트를 불러오지 못했습니다.",
       "too-large": "이 노트가 저장 한도를 넘었습니다.",
       "copy_failed": "링크를 복사하지 못했습니다.",
@@ -230,10 +225,7 @@
       "span_today": "오늘",
       "span_7d": "최근 7일",
       "span_30d": "최근 30일",
-      "views": "범위",
       "span": "수정 날짜",
-      "move": "이동",
-      "open": "열기",
       "new_tab": "새 탭에서 열기",
       "recent_failed": "최근에 연 노트를 읽지 못했습니다."
     },
@@ -279,8 +271,7 @@
     "folder": {
       "name": "폴더 이름",
       "new_name": "새 폴더",
-      "top": "최상위",
-      "mark": "폴더"
+      "top": "최상위"
     }
   }
 }
