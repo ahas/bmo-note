@@ -393,11 +393,6 @@ impl Agency {
     })
   }
 
-  /// One call of agency's control road: its answer read as JSON, whatever its status.
-  pub async fn control(&self, method: reqwest::Method, path: &str) -> Result<Value, String> {
-    self.send(method, path, None).await.map(|(_, answer)| answer)
-  }
-
   /// One call made: its status and the body it answered with, whatever it answered.
   async fn send(
     &self,
@@ -448,7 +443,7 @@ impl Agency {
   }
 
   /// The supervisor `account`'s asks stand under: the first by name of those agency has filed under it, or none.
-  async fn supervisor_of_account(&self, account: &str) -> Result<Option<String>, String> {
+  pub async fn supervisor_of_account(&self, account: &str) -> Result<Option<String>, String> {
     let get = reqwest::Method::GET;
     let path = format!("/supervisors?ownerAccount={account}");
     let (status, listed) = self.send(get.clone(), &path, None).await?;

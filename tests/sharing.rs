@@ -5,7 +5,9 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::{Ran, Scratch, answered, body_of, held_port, note_body, sample_doc, settings};
+use crate::support::{
+  Ran, Scratch, answered, body_of, held_port, note_body, sample_doc, settings, status_of,
+};
 
 /// The owner, a member and a stranger, as the console names their accounts.
 const OWNER: &str = "1";
@@ -36,10 +38,6 @@ async fn shared_ground(name: &str) -> (Scratch, Ran) {
     .expect("the image is stored");
   assert_eq!(response.status(), StatusCode::NO_CONTENT);
   (scratch, ran)
-}
-
-async fn status_of(request: reqwest::RequestBuilder) -> StatusCode {
-  request.send().await.expect("the service answered").status()
 }
 
 /// The owner shares `n1` with the member at `permission`.

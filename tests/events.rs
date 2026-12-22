@@ -14,14 +14,9 @@ use futures_util::StreamExt;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use crate::support::{Ran, Scratch, answered, held_port, note_body, sample_doc, settings};
-
-async fn running(name: &str) -> (Scratch, Ran) {
-  let scratch = Scratch::make(name);
-  let (listener, listen) = held_port().await;
-  let own = settings(&scratch, listen);
-  (scratch, Ran::start_naming_everyone(own, listener).await)
-}
+use crate::support::{
+  Ran, Scratch, answered, held_port, note_body, running_naming_everyone, sample_doc, settings,
+};
 
 /// Every event a reader's page answers, newest held last.
 async fn page(ran: &Ran, key: &str, query: &str) -> Vec<serde_json::Value> {
@@ -36,7 +31,7 @@ async fn page(ran: &Ran, key: &str, query: &str) -> Vec<serde_json::Value> {
 
 #[tokio::test]
 async fn every_write_publishes_one_event_to_its_owner() {
-  let (_scratch, ran) = running("events").await;
+  let (_scratch, ran) = running_naming_everyone("events").await;
   let doc = sample_doc(1);
   answered(ran.as_reader("POST", "/notes", "1", "member").json(&note_body("a1", "Seen", &doc))).await;
   let held = sample_doc(2);
@@ -76,7 +71,7 @@ async fn every_write_publishes_one_event_to_its_owner() {
 
 #[tokio::test]
 async fn a_reader_is_given_its_own_notes_events_alone() {
-  let (_scratch, ran) = running("own-stream").await;
+  let (_scratch, ran) = running_naming_everyone("own-stream").await;
   let doc = sample_doc(1);
   answered(ran.as_reader("POST", "/notes", "1", "member").json(&note_body("a1", "One", &doc))).await;
   answered(ran.as_reader("POST", "/notes", "9", "member").json(&note_body("b1", "Nine", &doc))).await;
@@ -103,7 +98,7 @@ async fn a_reader_is_given_its_own_notes_events_alone() {
 
 #[tokio::test]
 async fn a_resume_from_before_the_window_is_gone() {
-  let (_scratch, ran) = running("gone").await;
+  let (_scratch, ran) = running_naming_everyone("gone").await;
   let (status, refusal) = answered(
     ran
       .as_reader("GET", "/events?after=1", "1", "member")
@@ -116,7 +111,7 @@ async fn a_resume_from_before_the_window_is_gone() {
 
 #[tokio::test]
 async fn a_live_stream_carries_what_comes_after_it_opens() {
-  let (_scratch, ran) = running("live").await;
+  let (_scratch, ran) = running_naming_everyone("live").await;
   let response = ran.as_reader("GET", "/events", "1", "member").send().await.expect("the stream opens");
   assert_eq!(response.status(), StatusCode::OK);
   assert!(

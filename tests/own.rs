@@ -4,32 +4,11 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::{Ran, Scratch, answered, held_port, note_body, sample_doc, settings};
+use crate::support::{Ran, answered, made, running, status_of};
 
 const OWNER: &str = "1";
 const MEMBER: &str = "2";
 const STRANGER: &str = "3";
-
-async fn running(name: &str) -> (Scratch, Ran) {
-  let scratch = Scratch::make(name);
-  let (listener, listen) = held_port().await;
-  let ran = Ran::start(settings(&scratch, listen), listener).await;
-  (scratch, ran)
-}
-
-async fn made(ran: &Ran, owner: &str, id: &str, title: &str) {
-  let (status, _) = answered(ran.as_reader("POST", "/notes", owner, "member").json(&note_body(
-    id,
-    title,
-    &sample_doc(1),
-  )))
-  .await;
-  assert_eq!(status, StatusCode::CREATED);
-}
-
-async fn status_of(request: reqwest::RequestBuilder) -> StatusCode {
-  request.send().await.expect("the service answered").status()
-}
 
 fn ids(page: &Value) -> Vec<String> {
   page["items"]

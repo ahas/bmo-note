@@ -4,29 +4,11 @@
 use axum::http::StatusCode;
 use serde_json::Value;
 
-use crate::support::{Ran, Scratch, TEST_BLOB_MAX, answered, held_port, note_body, sample_doc, settings};
+use crate::support::{Ran, TEST_BLOB_MAX, answered, made, running};
 
 /// The bytes of a test image, under the test cap.
 fn image(mark: u8) -> Vec<u8> {
   vec![mark; 64]
-}
-
-async fn running(name: &str) -> (Scratch, Ran) {
-  let scratch = Scratch::make(name);
-  let (listener, listen) = held_port().await;
-  let ran = Ran::start(settings(&scratch, listen), listener).await;
-  (scratch, ran)
-}
-
-/// A note standing live under the reader.
-async fn note_up(ran: &Ran, key: &str, id: &str) {
-  let (status, _) = answered(ran.as_reader("POST", "/notes", key, "member").json(&note_body(
-    id,
-    "Imaged",
-    &sample_doc(1),
-  )))
-  .await;
-  assert_eq!(status, StatusCode::CREATED);
 }
 
 async fn put(
@@ -57,7 +39,7 @@ async fn get(ran: &Ran, key: &str, note: &str, blob: &str) -> reqwest::Response 
 #[tokio::test]
 async fn an_image_stands_with_its_note_and_reads_back() {
   let (_scratch, ran) = running("stand").await;
-  note_up(&ran, "1", "n1").await;
+  made(&ran, "1", "n1", "Imaged").await;
 
   // A BlockSuite key with its base64 padding rides the route whole.
   let (status, _) = put(&ran, "1", "n1", "k=q==", "image/png", image(8)).await;
@@ -81,7 +63,7 @@ async fn an_image_stands_with_its_note_and_reads_back() {
 #[tokio::test]
 async fn another_account_writes_no_image_and_reads_no_image_of_it() {
   let (_scratch, ran) = running("guard").await;
-  note_up(&ran, "1", "n1").await;
+  made(&ran, "1", "n1", "Imaged").await;
   put(&ran, "1", "n1", "b1", "image/png", image(7)).await;
 
   let (status, refusal) = put(&ran, "9", "n1", "b2", "image/png", image(8)).await;
@@ -101,7 +83,7 @@ async fn an_image_off_a_note_that_does_not_live_is_refused_and_a_trashed_notes_i
   assert_eq!(refusal["code"], "not-found");
 
   // A trashed note takes no write, and its stored image still reads.
-  note_up(&ran, "1", "n1").await;
+  made(&ran, "1", "n1", "Imaged").await;
   put(&ran, "1", "n1", "b0", "image/png", image(6)).await;
   let trashed = ran
     .as_reader("DELETE", "/notes/n1", "1", "member")
@@ -120,7 +102,7 @@ async fn an_image_off_a_note_that_does_not_live_is_refused_and_a_trashed_notes_i
 #[tokio::test]
 async fn an_image_past_the_cap_is_refused_with_the_stores_code() {
   let (_scratch, ran) = running("cap").await;
-  note_up(&ran, "1", "n1").await;
+  made(&ran, "1", "n1", "Imaged").await;
 
   // The body is read at the cap, so the refusal carries the store's code and its number however the
   // call was sent.
@@ -132,7 +114,7 @@ async fn an_image_past_the_cap_is_refused_with_the_stores_code() {
 #[tokio::test]
 async fn a_body_that_names_no_image_and_an_id_that_is_not_one_are_refused() {
   let (_scratch, ran) = running("shape").await;
-  note_up(&ran, "1", "n1").await;
+  made(&ran, "1", "n1", "Imaged").await;
 
   let (status, refusal) = put(&ran, "1", "n1", "b1", "application/pdf", image(7)).await;
   assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -146,7 +128,7 @@ async fn a_body_that_names_no_image_and_an_id_that_is_not_one_are_refused() {
 #[tokio::test]
 async fn a_purge_takes_the_note_and_its_images() {
   let (_scratch, ran) = running("purge").await;
-  note_up(&ran, "1", "n1").await;
+  made(&ran, "1", "n1", "Imaged").await;
   put(&ran, "1", "n1", "b1", "image/png", image(7)).await;
 
   let trashed = ran
@@ -168,7 +150,7 @@ async fn a_purge_takes_the_note_and_its_images() {
 #[tokio::test]
 async fn the_service_token_acts_for_the_owner_it_names() {
   let (_scratch, ran) = running("token").await;
-  note_up(&ran, "1", "n1").await;
+  made(&ran, "1", "n1", "Imaged").await;
 
   let (status, _) = answered(
     ran

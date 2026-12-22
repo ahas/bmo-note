@@ -2,16 +2,18 @@
 //! machine, its address everywhere else (`docs/api.md`, 「Calls the note service makes」).
 //!
 //! Agency is the one unit this service calls, and its control port is the road every ask goes down, so the
-//! road is checked from that client's side: a stand-in agency answers the listing of the role's agents with
+//! road is checked from that client's side: a stand-in agency answers the listing of an account's supervisors with
 //! the road it was reached by.
 
 use axum::Router;
+use axum::extract::Query;
 use axum::routing::get;
 use bmo_note::agent::Agency;
 use bmo_note::app::App;
 use bmo_note::settings::Settings;
 use bmo_note::store::Store;
-use serde_json::{Value, json};
+use serde_json::json;
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -25,8 +27,7 @@ fn app_with_agency_at(scratch: &Scratch, base: &str) -> Arc<App> {
   std::fs::write(scratch.join("env/agency.token"), "agency-token\n").expect("agency's token is written");
   let listen: SocketAddr = "127.0.0.1:0".parse().expect("an address to name the service by");
   // The settings folder holds nothing, so the defaults stand and every field below is named.
-  let mut settings =
-    Settings::read(&scratch.path, Some(std::collections::HashMap::new())).expect("the settings read");
+  let mut settings = Settings::read(&scratch.path, Some(HashMap::new())).expect("the settings read");
   settings.server.listen = listen;
   settings.server.data_root = scratch.path.clone();
   settings.store.path = PathBuf::from("note.db");
@@ -37,23 +38,24 @@ fn app_with_agency_at(scratch: &Scratch, base: &str) -> Arc<App> {
   App::new(settings, Store::open(&scratch.join("note.db")).expect("the store opens"))
 }
 
-/// A stand-in agency, answering the read of the role's agents with the road it was reached by.
+/// A stand-in agency, answering the read of an account's supervisors with one named after the road it was reached by.
 fn answered_on(road: &'static str) -> Router {
-  let listed = json!({ "items": [{ "role": "note-assistant", "ownerAccount": road }] });
-  Router::new().route("/role-agents", get(move || async move { axum::Json(listed.clone()) }))
+  Router::new().route(
+    "/supervisors",
+    get(move |Query(asked): Query<HashMap<String, String>>| async move {
+      axum::Json(json!({ "items": [{ "name": road, "ownerAccount": asked.get("ownerAccount") }] }))
+    }),
+  )
 }
 
-/// The road the stand-in named, which its answer carries as the owner of the one agent it lists.
+/// The road the stand-in named, which its answer carries as the name of the account's one supervisor.
 async fn road_an_ask_took(app: &App) -> String {
   let agency = Agency::of(app).expect("the settings name agency");
-  let listed: Value = agency
-    .control(reqwest::Method::GET, "/role-agents?role=note-assistant")
+  agency
+    .supervisor_of_account("7")
     .await
-    .expect("the stand-in agency answered");
-  listed["items"][0]["ownerAccount"]
-    .as_str()
+    .expect("the stand-in agency answered")
     .expect("the answer named its road")
-    .to_owned()
 }
 
 #[tokio::test]

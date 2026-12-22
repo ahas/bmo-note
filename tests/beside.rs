@@ -5,29 +5,11 @@ use axum::http::StatusCode;
 use base64::Engine;
 use serde_json::{Value, json};
 
-use crate::support::{Ran, Scratch, answered, body_of, held_port, note_body, sample_doc, settings};
+use crate::support::{Ran, answered, body_of, made, note_body, running, sample_doc};
 
 const OWNER: &str = "1";
 const MEMBER: &str = "2";
 const STRANGER: &str = "3";
-
-async fn running(name: &str) -> (Scratch, Ran) {
-  let scratch = Scratch::make(name);
-  let (listener, listen) = held_port().await;
-  let ran = Ran::start(settings(&scratch, listen), listener).await;
-  (scratch, ran)
-}
-
-async fn made(ran: &Ran, owner: &str, id: &str, title: &str) -> Value {
-  let (status, meta) = answered(ran.as_reader("POST", "/notes", owner, "member").json(&note_body(
-    id,
-    title,
-    &sample_doc(1),
-  )))
-  .await;
-  assert_eq!(status, StatusCode::CREATED, "{meta}");
-  meta
-}
 
 async fn share(ran: &Ran, id: &str, permission: &str) {
   let (status, _) = answered(

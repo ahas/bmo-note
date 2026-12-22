@@ -24,7 +24,6 @@ deployment is configuration its consumer passes in.
 
 ## The check
 
-`tests/repository.rs` reads the unit's own tracked or new text files, line by line, and fails where it
-finds a mail address, a home path, a telephone number, a token or a private network address. It reports
-the file, the line and the kind, never the value it found. Files git ignores, such as the build output
-and the client's vendor copy, are not read, and neither are the fork's upstream folders.
+The testbed's `personal-data` check, which `testbed.toml` names among its quick checks, reads every file git
+tracks or would track and fails where it finds a mail address, a home path, a telephone number, a token or a
+private network address. It reports the file, the line and the kind, never the value it found.

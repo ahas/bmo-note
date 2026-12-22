@@ -22,7 +22,7 @@ dir = "tools"
 
 [check]
 # The sweeps that read the tree before anything runs.
-quick = ["layout", "dependencies", "cargo-profile", "shared-versions", "language"]
+quick = ["layout", "dependencies", "cargo-profile", "shared-versions", "language", "personal-data"]
 # The language ledger holds the one file that cannot do without Hangul: the Korean search input the
 # trigram search test reads. A file the ledger does not name is allowed none (the testbed's docs/checks.md,
 # the language check).

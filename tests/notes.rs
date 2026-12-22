@@ -7,16 +7,8 @@ use axum::http::StatusCode;
 use serde_json::json;
 
 use crate::support::{
-  Ran, Scratch, answered, body_of, doc_of, held_port, note_body, sample_doc, settings, size_of,
+  Ran, Scratch, answered, body_of, doc_of, held_port, note_body, running, sample_doc, settings, size_of,
 };
-
-/// The service every notes test runs against, with the store it keeps.
-async fn running(name: &str) -> (Scratch, Ran) {
-  let scratch = Scratch::make(name);
-  let (listener, listen) = held_port().await;
-  let ran = Ran::start(settings(&scratch, listen), listener).await;
-  (scratch, ran)
-}
 
 #[tokio::test]
 async fn a_note_is_made_and_reads_back_with_its_document() {

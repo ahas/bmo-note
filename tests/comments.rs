@@ -5,19 +5,12 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::{Ran, Scratch, answered, held_port, settings};
+use crate::support::{Ran, Scratch, answered, running_naming_everyone};
 
 const OWNER: &str = "1";
 const EDITOR: &str = "2";
 const READER: &str = "3";
 const STRANGER: &str = "4";
-
-async fn running(name: &str) -> (Scratch, Ran) {
-  let scratch = Scratch::make(name);
-  let (listener, listen) = held_port().await;
-  let ran = Ran::start_naming_everyone(settings(&scratch, listen), listener).await;
-  (scratch, ran)
-}
 
 /// A document of the owner's whose words `marked` wears thread `thread`'s comment mark, where one is named.
 fn doc_with(thread: Option<&str>) -> Value {
@@ -35,7 +28,7 @@ fn doc_with(thread: Option<&str>) -> Value {
 
 /// The note `n1` of the owner, shared with an editor and a reader.
 async fn ground(name: &str) -> (Scratch, Ran) {
-  let (scratch, ran) = running(name).await;
+  let (scratch, ran) = running_naming_everyone(name).await;
   let (status, _) = answered(
     ran
       .as_reader("POST", "/notes", OWNER, "member")

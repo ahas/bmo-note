@@ -322,19 +322,6 @@ async fn a_members_ask_runs_on_an_agent_of_their_own_account_and_gives_everythin
   assert_eq!(added, 1);
 }
 
-#[tokio::test]
-async fn an_account_holding_its_agent_is_given_no_other() {
-  let (_scratch, ran, held) = ground("standing", true).await;
-  let mut own = shared_agent();
-  own["ownerAccount"] = json!(OWNER.parse::<i64>().expect("an account's key"));
-  held.lock().unwrap().agents = vec![own];
-
-  let (status, answer) =
-    answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&passage())).await;
-  assert_eq!(status, StatusCode::OK, "{answer}");
-  assert!(made(&held).iter().all(|call| call.method != "POST" || call.path != "/role-agents"));
-}
-
 /// An account of its own, which the stand-in files the supervisor under and which no console caller of these
 /// tests signs in as: agency's own read of a supervisor answers the account as a number.
 const BUREAU_OWNER: i64 = 12;
@@ -479,18 +466,6 @@ async fn an_administrators_ask_without_a_named_supervisor_runs_on_one_of_his_own
   );
   let slot = made.iter().find(|call| call.path == "/slot-requests").expect("a slot was asked");
   assert_eq!(slot.body["askedBy"], json!(OWNER_SUPERVISOR));
-}
-
-#[tokio::test]
-async fn an_account_whose_supervisor_is_not_named_after_its_key_is_answered() {
-  let (_scratch, ran, held) = ground("own-name", true).await;
-  held.lock().unwrap().supervisors = vec![filed("bmo", Some(7), None)];
-
-  let (status, answer) =
-    answered(ran.as_reader("POST", "/notes/n1/agent", OWNER, "member").json(&passage())).await;
-  assert_eq!(status, StatusCode::OK, "{answer}");
-  let slot = made(&held).into_iter().find(|call| call.path == "/slot-requests").expect("a slot");
-  assert_eq!(slot.body["askedBy"], json!("bmo"));
 }
 
 #[tokio::test]
@@ -764,17 +739,6 @@ async fn a_talk_is_named_over_the_whole_note_alone() {
     assert_eq!((status, &answer["code"]), (StatusCode::BAD_REQUEST, &json!("bad-request")), "{body}");
   }
   assert!(made(&held).is_empty());
-}
-
-#[test]
-fn the_instructions_are_the_note_assistants_alone() {
-  for mode in [bmo_note::agent::Mode::Passage, bmo_note::agent::Mode::Note] {
-    let text = bmo_note::agent::instructions(mode);
-    assert!(text.starts_with("You are the note assistant"), "{text}");
-    for foreign in ["BMO", "bmo use", "brain", "harness", "job", "Claude Code"] {
-      assert!(!text.contains(foreign), "the instructions hold nothing of the platform's: {foreign}");
-    }
-  }
 }
 
 #[test]

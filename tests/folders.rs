@@ -4,17 +4,10 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::{Ran, Scratch, answered, held_port, note_body, sample_doc, settings};
+use crate::support::{Ran, answered, made, running, sample_doc};
 
 const OWNER: &str = "1";
 const MEMBER: &str = "2";
-
-async fn running(name: &str) -> (Scratch, Ran) {
-  let scratch = Scratch::make(name);
-  let (listener, listen) = held_port().await;
-  let ran = Ran::start(settings(&scratch, listen), listener).await;
-  (scratch, ran)
-}
 
 async fn folder(ran: &Ran, id: &str, name: &str, parent: Option<&str>) -> (StatusCode, Value) {
   answered(
@@ -23,16 +16,6 @@ async fn folder(ran: &Ran, id: &str, name: &str, parent: Option<&str>) -> (Statu
       .json(&json!({ "id": id, "name": name, "parent": parent })),
   )
   .await
-}
-
-async fn note(ran: &Ran, id: &str, title: &str) {
-  let (status, _) = answered(ran.as_reader("POST", "/notes", OWNER, "member").json(&note_body(
-    id,
-    title,
-    &sample_doc(1),
-  )))
-  .await;
-  assert_eq!(status, StatusCode::CREATED);
 }
 
 async fn filed(ran: &Ran, note: &str, folder: Option<&str>) -> (StatusCode, Value) {
@@ -81,16 +64,16 @@ async fn folders_nest_by_name_and_hold_the_notes_moved_into_them() {
   let (_scratch, ran) = running("folders").await;
   assert_eq!(folder(&ran, "work", "Work", None).await.0, StatusCode::CREATED);
   assert_eq!(folder(&ran, "home", "home", None).await.0, StatusCode::CREATED);
-  let (status, made) = folder(&ran, "plans", "  Plans \t 2027 ", Some("work")).await;
-  assert_eq!((status, made["name"].as_str()), (StatusCode::CREATED, Some("Plans 2027")));
+  let (status, created) = folder(&ran, "plans", "  Plans \t 2027 ", Some("work")).await;
+  assert_eq!((status, created["name"].as_str()), (StatusCode::CREATED, Some("Plans 2027")));
   // Made again at the same id, the folder stands as it stood.
   let (status, again) = folder(&ran, "plans", "Other", None).await;
   assert_eq!((status, again["name"].as_str()), (StatusCode::OK, Some("Plans 2027")));
   assert_eq!(tree(&ran).await, vec!["home<-:home", "plans<work:Plans 2027", "work<-:Work"]);
 
-  note(&ran, "a", "Alpha").await;
-  note(&ran, "b", "Beta").await;
-  note(&ran, "c", "Gamma").await;
+  made(&ran, OWNER, "a", "Alpha").await;
+  made(&ran, OWNER, "b", "Beta").await;
+  made(&ran, OWNER, "c", "Gamma").await;
   let (status, moved) = filed(&ran, "a", Some("plans")).await;
   assert_eq!((status, moved["folder"].as_str()), (StatusCode::OK, Some("plans")));
   assert_eq!(moved["version"].as_i64(), Some(1), "a move writes nothing else of the note");
@@ -187,8 +170,8 @@ async fn deleting_a_folder_moves_what_it_holds_up() {
   folder(&ran, "outer", "Outer", None).await;
   folder(&ran, "mid", "Mid", Some("outer")).await;
   folder(&ran, "inner", "Inner", Some("mid")).await;
-  note(&ran, "live", "Live").await;
-  note(&ran, "gone", "Trashed").await;
+  made(&ran, OWNER, "live", "Live").await;
+  made(&ran, OWNER, "gone", "Trashed").await;
   filed(&ran, "live", Some("mid")).await;
   filed(&ran, "gone", Some("mid")).await;
   let (status, _) = answered(ran.as_reader("DELETE", "/notes/gone", OWNER, "member")).await;
@@ -220,7 +203,7 @@ async fn deleting_a_folder_moves_what_it_holds_up() {
 async fn folders_are_the_owners_alone_and_a_shared_note_keeps_its_sharing() {
   let (_scratch, ran) = running("folders-own").await;
   folder(&ran, "private", "Private", None).await;
-  note(&ran, "n", "Shared one").await;
+  made(&ran, OWNER, "n", "Shared one").await;
   filed(&ran, "n", Some("private")).await;
   let (status, _) = answered(
     ran

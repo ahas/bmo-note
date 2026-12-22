@@ -214,12 +214,45 @@ pub fn size_of(doc: &Value) -> i64 {
 }
 
 /// A port held for a test service: the open listener and the address it answers at. A test hands the
-/// listener to `Ran::start_on` without letting go of it, so no other test can be given the same port
+/// listener to `Ran::start` without letting go of it, so no other test can be given the same port
 /// between the probe and the bind.
 pub async fn held_port() -> (TcpListener, SocketAddr) {
   let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port is free");
   let address = listener.local_addr().expect("the listener names its address");
   (listener, address)
+}
+
+/// A service over the default test settings, in a scratch folder of its own.
+pub async fn running(name: &str) -> (Scratch, Ran) {
+  let scratch = Scratch::make(name);
+  let (listener, listen) = held_port().await;
+  let ran = Ran::start(settings(&scratch, listen), listener).await;
+  (scratch, ran)
+}
+
+/// As `running`, over an account service that names every person and holds every relation asked of it.
+pub async fn running_naming_everyone(name: &str) -> (Scratch, Ran) {
+  let scratch = Scratch::make(name);
+  let (listener, listen) = held_port().await;
+  let ran = Ran::start_naming_everyone(settings(&scratch, listen), listener).await;
+  (scratch, ran)
+}
+
+/// A note made by `owner` over the console under `title`, answering what the service says of it.
+pub async fn made(ran: &Ran, owner: &str, id: &str, title: &str) -> Value {
+  let (status, meta) = answered(ran.as_reader("POST", "/notes", owner, "member").json(&note_body(
+    id,
+    title,
+    &sample_doc(1),
+  )))
+  .await;
+  assert_eq!(status, StatusCode::CREATED, "{meta}");
+  meta
+}
+
+/// The status alone of a call.
+pub async fn status_of(request: reqwest::RequestBuilder) -> StatusCode {
+  request.send().await.expect("the service answered").status()
 }
 
 /// The status and the JSON answer of a call, the JSON read where the answer carries any.

@@ -7,19 +7,12 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::{Ran, Scratch, answered, doc_of, held_port, note_body, sample_doc, settings};
+use crate::support::{Ran, Scratch, answered, doc_of, note_body, running, sample_doc};
 
 /// The owner, a member a note is shared with, and a stranger it is not.
 const OWNER: &str = "1";
 const MEMBER: &str = "2";
 const STRANGER: &str = "3";
-
-async fn running(name: &str) -> (Scratch, Ran) {
-  let scratch = Scratch::make(name);
-  let (listener, listen) = held_port().await;
-  let ran = Ran::start(settings(&scratch, listen), listener).await;
-  (scratch, ran)
-}
 
 /// A note of `owner`'s made and saved, its document holding `title` and one paragraph a line of `text`.
 async fn written(ran: &Ran, owner: &str, id: &str, title: &str, text: &str) {
