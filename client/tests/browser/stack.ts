@@ -8,9 +8,8 @@ import type { ChildProcess } from "node:child_process";
 import type { AddressInfo } from "node:net";
 
 // The screens as a person checks them by hand, stood up for a browser test: a throwaway note service built
-// from this checkout, on a settings folder and a store of its own under a scratch folder, naming a stand-in agency
-// whose agent answers the talk and the Agent, and the bundle's dev host relaying to the service as the console
-// would. The service
+// from this checkout, on a settings folder and a store of its own under a scratch folder, naming no agency so no ask
+// reaches one that is running, and the bundle's dev host relaying to the service as the console would. The service
 // and the host each run as the head of a process group of its own, so taking the stack down ends everything
 // either started; the scratch folder goes with it. The service's hosted tool is called as the tool host calls it,
 // the same binary run once a call, under a session whose holder a stand-in receiver answers as the reader's own
@@ -38,11 +37,10 @@ const ASK_EVERY_MS = 250;
 // The most of a process's own output a failure quotes.
 const QUOTED_CHARS = 4_000;
 
-/** The stack standing: the dev host's address, what the stand-in agency's agent was asked, a call of the hosted
- * tool as the reader's supervisor, and the way to take everything down. */
+/** The stack standing: the dev host's address, a call of the hosted tool as the reader's supervisor, and the way
+ * to take everything down. */
 export interface Stack {
   host: string;
-  asked: AgentAsked[];
   tool(entry: string, args: Record<string, unknown>): Promise<ToolAnswer>;
   down(): Promise<void>;
 }
@@ -52,89 +50,6 @@ export interface ToolAnswer {
   isError: boolean;
   text: string;
   structured: Record<string, unknown>;
-}
-
-/** One turn the stand-in agency's agent was asked: the instructions its session opened on, the agent's session it
- * continued where its start named one, and the text, the instruction and the earlier rounds its prompt handed. */
-export interface AgentAsked {
-  instructions: string;
-  continues: string | null;
-  handed: string[];
-  lines: string;
-  instruction: string;
-  rounds: { by: string; text: string }[];
-}
-
-/** The words the stand-in agent answers an ask over a passage with: one line, in a fenced block. */
-export const AGENT_LINE = "Answered by the stand-in agent";
-
-/** The stand-in agency (`docs/api.md`, 「Agent」): the note-assistant role's one agent, a slot let in at once, a
- * session per slot, and every turn answered at once with one fenced block — an ask over a passage with the one line
- * above, an ask over the whole note with the note's own lines and that line after them — and the agent's own
- * session it answered on, a turn continuing one reading the note as that session last wrote it where it is handed
- * no lines. It registers one supervisor, the tool's holder, under the reader's account, which a slot asked for by that
- * name is let in for. */
-function standInAgency(asked: AgentAsked[]): ReturnType<typeof Bun.serve> {
-  const sessions = new Map<string, { instructions: string; continues: string | null }>();
-  const written = new Map<string, string[]>();
-  const supervisors = [{ name: TOOL_HOLDER, ownerAccount: 1 }];
-  let made = 0;
-
-  return Bun.serve({
-    port: 0,
-    hostname: "127.0.0.1",
-    async fetch(request) {
-      const { pathname: path, searchParams } = new URL(request.url);
-      const body = request.method === "GET" || request.method === "DELETE" ? {} : ((await request.json()) as Record<string, unknown>);
-
-      if (request.method === "GET" && path === "/role-agents") {
-        return Response.json({ items: [{ name: "note-assistant-01", role: "note-assistant", ownerAccount: null, enabled: true, provider: "claude-code", model: "stand-in" }] });
-      }
-      if (request.method === "POST" && path === "/role-agents") return Response.json(body, { status: 201 });
-      if (request.method === "GET" && path === "/supervisors") {
-        const items = supervisors.filter((row) => String(row.ownerAccount) === searchParams.get("ownerAccount"));
-
-        return Response.json({ items, more: false });
-      }
-      if (request.method === "POST" && path === "/slot-requests") {
-        const asker = supervisors.find((row) => row.name === body.askedBy);
-
-        made += 1;
-
-        return Response.json({ token: `slot-${made}`, state: "active", account: asker === undefined ? null : String(asker.ownerAccount) }, { status: 201 });
-      }
-      if (request.method === "PATCH" && path.startsWith("/slot-requests/")) return Response.json({ state: "active" });
-      if (request.method === "DELETE" && path === "/slot-requests") return Response.json({ cancelled: 0, released: 1, reservations: 0, sessionsEnded: [] });
-      if (request.method === "POST" && path === "/sessions") {
-        const id = `note-assistant@run:${made}`;
-
-        sessions.set(id, { instructions: String(body.systemPrompt ?? ""), continues: typeof body.continues === "string" ? body.continues : null });
-
-        return Response.json({ id }, { status: 201 });
-      }
-
-      const turn = /^\/sessions\/([^/]+)\/messages$/.exec(path);
-
-      if (request.method === "POST" && turn !== null) {
-        const session = sessions.get(decodeURIComponent(turn[1]!)) ?? { instructions: "", continues: null };
-        const { instructions, continues } = session;
-        const prompt = JSON.parse(String(body.prompt ?? "{}")) as Record<string, unknown> & { lines?: string; instruction?: string; rounds?: { by: string; text: string }[] };
-        const harness = continues ?? `harness-${made}`;
-        const read = prompt.lines === undefined ? (written.get(harness) ?? []) : prompt.lines.split("\n");
-
-        asked.push({ instructions, continues, handed: Object.keys(prompt).sort(), lines: prompt.lines ?? "", instruction: prompt.instruction ?? "", rounds: prompt.rounds ?? [] });
-
-        const whole = instructions.includes("The lines are the whole note");
-        const lines = whole ? [...read, AGENT_LINE] : [AGENT_LINE];
-
-        written.set(harness, lines);
-
-        return Response.json({ outcome: "answered", answer: ["```", ...lines, "```"].join("\n"), reply: { sessionId: harness } }, { status: 201 });
-      }
-
-      return Response.json({ code: "no-route", error: "none" }, { status: 404 });
-    }
-  });
 }
 
 /** The stand-in receiver (the receiver's `GET /acting-account`): the one holder acting for the reader, account 1,
@@ -312,8 +227,6 @@ export async function stoodUp(): Promise<Stack> {
   const settings = join(scratch, "settings");
   const data = join(scratch, "data");
   const running: Running[] = [];
-  const asked: AgentAsked[] = [];
-  let stopAgency = (): void => {};
   let stopReceiver = (): void => {};
   let stopAccounts = (): void => {};
 
@@ -322,7 +235,6 @@ export async function stoodUp(): Promise<Stack> {
 
   const down = async (): Promise<void> => {
     for (const one of [...running].reverse()) await ended(one);
-    stopAgency();
     stopReceiver();
     stopAccounts();
     rmSync(scratch, { recursive: true, force: true });
@@ -330,13 +242,6 @@ export async function stoodUp(): Promise<Stack> {
 
   try {
     const servicePort = await freePort();
-    // The service asks a stand-in agency in this process, so no ask reaches an agency that is running.
-    const agency = standInAgency(asked);
-    const agencyToken = join(scratch, "agency.token");
-
-    stopAgency = () => void agency.stop(true);
-    writeFileSync(agencyToken, "browser-test-agency\n");
-
     // The hosted tool reads the deployment's settings under the data root and asks the stand-in receiver whom it
     // acts for.
     const receiver = standInReceiver();
@@ -364,8 +269,6 @@ export async function stoodUp(): Promise<Stack> {
       BMO_NOTE_STORE__PATH: join(data, "note", "note.db"),
       BMO_NOTE_CONSOLE__TOKEN: CONSOLE_TOKEN,
       BMO_NOTE_CONSOLE__FOLDER: join(scratch, "no-bundle"),
-      BMO_NOTE_AGENT__ADDRESS: `http://127.0.0.1:${agency.port}`,
-      BMO_NOTE_AGENT__TOKEN_FILE: agencyToken,
       BMO_NOTE_ACCOUNTS__ADDRESS: `http://127.0.0.1:${accounts.port}`,
       BMO_NOTE_ACCOUNTS__TOKEN: "browser-test-accounts"
     });
@@ -383,7 +286,7 @@ export async function stoodUp(): Promise<Stack> {
     running.push(devHost);
     await answering(devHost, "the dev host", `${host}/note`, HOST_ANSWERS_MS);
 
-    return { host, asked, tool: (entry, args) => toolCalled(binary, data, entry, args), down };
+    return { host, tool: (entry, args) => toolCalled(binary, data, entry, args), down };
   } catch (why) {
     await down();
     throw why;

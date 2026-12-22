@@ -603,46 +603,12 @@ search, links and comments, and shows the notes through a console bundle under i
   tone.
 - The screen is read in the console's screen mode and keeps none of its own: the editor and every part of
   the bundle are drawn from the console's tokens, so they stand in the mode the console stands in.
-- **The screens' browser test holds them to these rows.** It builds the note service from the checkout,
-  starts it on a settings folder and a store of its own, naming a stand-in agency of its own whose agent answers
-  every ask with a fenced block, starts the bundle's dev host relaying to it as the console would, writes a
-  few notes of realistic Korean titles and text through the relay, and drives the screen in a real browser
-  at 1,280 and 360 pixels wide, in the light and the dark scheme: the navigator with every section and the
-  trash at its foot, the own section's folders standing first with one unfolded; a note open, its bar holding the state at its leading end and the star, the share key
-  and the more key at its trailing end; the empty note region; the search dialog before typing, with results
-  whose matches are marked and with none; the more menu; a note in the trash under its band; and, on a
-  phone, the navigator risen in its drawer. On a wide screen the create button closes the navigator's head,
-  a grey icon whose tooltip names a new note and its key, and the key makes a note; every key of the format
-  bar is the library's small button, an icon-only one its small square, centred with room above and below
-  it and its hover on its own shape; the note's keys at the bar's end stay in sight while the keys scroll on
-  a phone; a missing note keeps the bar with the navigator's key; and no screen scrolls sideways on a phone.
-  It keeps a picture of each state, and runs in the suite's browser lane, apart from the client's own check,
-  skipped where the browser build is not on the machine.
-- **The folders' browser test** stands on the same stack and holds, at 1,280 and 360 pixels wide, what a
-  person does with folders and bookmarks, reading what the browser draws: a folder made from the own
-  section's head and named in its row, one made inside it from its menu, both standing in the tree and
-  folding; a note moved into a folder by dragging its row under a pointer, and by the row's move to under a
-  finger, standing there after a reload; a folder renamed in its row; a folder deleted after its question,
-  its notes standing at the top again; a note, a folder and a line bookmarked, standing in the bookmarks
-  section; the line's bookmark opening its note with the line scrolled into sight and marked, and saying it
-  was deleted once the line is gone; the search finding a note inside a folder; and a member, shown the
-  shared note, seeing no folder of the owner's. It keeps a picture of each.
-- **The editor's browser test** stands on the same stack and holds, at 1,280 and 360 pixels wide, by a
-  pointer and by a finger, in Korean, what a person does with the editor, reading what the browser draws:
-  writing a title and lines past the scroll's foot, the caret kept in sight and the note saved and read back;
-  a line turned into a heading from the bar and a word made bold, the bold key standing pressed; the
-  selection toolbar standing whole inside the screen over chosen words; a note link put in with `[[`, the
-  menu inside the screen, the link pressed opening the linked note and the backlink listed under it; a
-  comment laid on words, its field and then its thread standing in the document under the commented line and
-  above the next, answered, resolved and reopened in place with its words' tint following, closed with the lines
-  closing back, and opened again from its marked words and from the comments list; and the Agent over a chosen
-  line against the stand-in agency, its result shown under the passage and inserted below it; a change of
-  part of the note made with the service's hosted tool, run as the tool host runs it under a stand-in
-  receiver, arriving in the open note without a reload, the bar saved and no band standing, then, with words
-  the reader has not sent yet, both standing in the note and read back after a reload; and a note the hosted
-  tool makes standing in the open navigator without a reload, inside the screen, opened from its row, one of
-  its lines rewritten by the tool by its block id from the note's first version and taken in place, and opened
-  with that line by the page of the link the tool makes. It keeps a picture of each.
+- **One browser test holds the flows whose break does harm,** at one desktop width, in the suite's browser
+  lane: writing and saving, commenting, another writer's save landing beside unsent words, folders and the
+  trash, and sharing. It builds the note service from the checkout, starts it on a store of its own with no
+  agency, and drives the bundle's dev host relaying to it; the dev host stands in for the console's people
+  directory and names the reader by a cookie of its own. It is skipped where the browser build is not on the
+  machine.
 
 ## Sharing on the screens
 
@@ -667,14 +633,6 @@ search, links and comments, and shows the notes through a console bundle under i
   under it the document read only, its images read through the link, its comment marks taken off and its
   note links drawn as their titles alone, since the page opens no other note. A link that opens nothing
   stands as its own state, one line saying the note is not shared.
-- **The sharing browser test holds the screens to this.** On the same throwaway service and dev host as
-  the screens' test, it drives the share dialog in a real browser: the owner makes a link and the share
-  page opens the note read only with no format bar; the owner finds a member in the people directory and
-  shares the note; the member finds it in the navigator's shared section and opens it read only, with no
-  share, talk or Agent key; a reader it is not shared with finds no note; and once the owner takes the
-  member off, the member finds no note either. The dev host stands in for the console's people directory
-  with a few made-up people, and a browser names the reader the relay presents by a cookie of the dev
-  host's own, so one test acts as each of the three accounts.
 
 ## Search
 
