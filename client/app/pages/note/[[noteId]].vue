@@ -485,6 +485,29 @@ onMounted(() => {
 onBeforeUnmount(() => removeEventListener("keydown", screenKey, true));
 
 const searchKbds = SCREEN_KBDS.search;
+
+// What the open note takes and tells, the same wherever the screen stands it.
+function openNoteBinding(chosen: NoteKey & { trashed: boolean }) {
+  return {
+    api,
+    noteKey: { id: chosen.id, owner: chosen.owner },
+    trashed: chosen.trashed,
+    bookmarked: bookmarkedOpen.value,
+    markedLines: markedLines.value,
+    line: lineOpen.value,
+    wide: wideOpen.value,
+    nameOf,
+    readerKey: readerKey.value,
+    commented: board.commented.value,
+    noteSaved: board.saved.value,
+    hrefOf,
+    onOpen: openPath,
+    onAct: act,
+    onWide: setWide,
+    onSaved: regionSaved,
+    onLine: markLine
+  };
+}
 </script>
 
 <template>
@@ -499,25 +522,9 @@ const searchKbds = SCREEN_KBDS.search;
           <NoteOpen
             v-if="chosenKey !== null"
             :key="regionKey"
-            :api="api"
-            :note-key="{ id: chosenKey.id, owner: chosenKey.owner }"
-            :trashed="chosenKey.trashed"
-            :bookmarked="bookmarkedOpen"
-            :marked-lines="markedLines"
-            :line="lineOpen"
-            :wide="wideOpen"
+            v-bind="openNoteBinding(chosenKey)"
             navigator-key="drawer"
-            :name-of="nameOf"
-            :reader-key="readerKey"
-            :commented="board.commented.value"
-            :note-saved="board.saved.value"
-            :href-of="hrefOf"
-            @open="openPath"
             @navigator="drawerOpen = true"
-            @act="act"
-            @wide="setWide"
-            @saved="regionSaved"
-            @line="markLine"
           />
           <div v-else class="flex min-w-0 flex-1 flex-col">
             <div class="flex h-12 shrink-0 items-center border-b border-default ps-2 pe-3" data-note-bar>
@@ -556,25 +563,9 @@ const searchKbds = SCREEN_KBDS.search;
           <NoteOpen
             v-if="chosenKey !== null"
             :key="regionKey"
-            :api="api"
-            :note-key="{ id: chosenKey.id, owner: chosenKey.owner }"
-            :trashed="chosenKey.trashed"
-            :bookmarked="bookmarkedOpen"
-            :marked-lines="markedLines"
-            :line="lineOpen"
-            :wide="wideOpen"
+            v-bind="openNoteBinding(chosenKey)"
             :navigator-key="navigatorKey"
-            :name-of="nameOf"
-            :reader-key="readerKey"
-            :commented="board.commented.value"
-            :note-saved="board.saved.value"
-            :href-of="hrefOf"
-            @open="openPath"
             @navigator="toggleNavigator"
-            @act="act"
-            @wide="setWide"
-            @saved="regionSaved"
-            @line="markLine"
           />
           <div v-else class="flex min-w-0 flex-1 flex-col">
             <div class="flex h-12 shrink-0 items-center border-b border-default ps-2 pe-3" data-note-bar>

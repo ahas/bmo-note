@@ -26,14 +26,13 @@ import NoteHead from "./NoteHead.vue";
 import NoteTalk from "./NoteTalk.vue";
 import NoteToolbar from "./NoteToolbar.vue";
 import { useComments } from "../composables/useComments";
-import { Refusal, Unreachable } from "../domain/api";
+import { useSaving } from "../composables/useSaving";
+import { Refusal } from "../domain/api";
 import { noteBlobSource } from "../domain/blobs";
 import { clockOf, sizeOf } from "../domain/count";
 import { SCREEN_KBDS } from "../domain/keys";
 import { candidateOf, linkCandidates, linkPath } from "../domain/links";
-import { laidTogether } from "../domain/follow";
 import { noteKeyOf } from "../domain/navigator";
-import { holdsChange, initialSaveState, missedWhileSaving, nextSaveState, versionOf } from "../domain/save";
 
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { RouteLocationNormalized } from "vue-router";
@@ -46,7 +45,6 @@ import type { Holding } from "../domain/count";
 import type { LinkTarget } from "../domain/links";
 import type { Op } from "../domain/patch";
 import type { Rewrite } from "../domain/rows";
-import type { SaveState } from "../domain/save";
 import type { NoteStreamEvent } from "../domain/stream";
 import type { Note, NoteMeta } from "../../shared/types";
 
@@ -102,9 +100,6 @@ const island = useIsland((key: string) => i18n.t(key));
 const note = shallowRef<Note | null>(null);
 const stand = ref<"loading" | "ready" | "missing" | "failed">("loading");
 const readCount = ref(0);
-const saveState = ref<SaveState>(
-  initialSaveState({ id: props.noteKey.id, owner: props.noteKey.owner ?? "", title: "", version: 1, createdAt: 0, changedAt: 0, size: 0, deletedAt: null, access: "owner", icon: "", folder: null })
-);
 const editor = shallowRef<InstanceType<typeof NoteEditor> | null>(null);
 const holding = ref<Holding>({ words: 0 });
 const talkOpen = ref(false);
@@ -114,20 +109,10 @@ const chosenThread = computed(() => (gap.value !== null && "thread" in gap.value
 const backlinks = shallowRef<NoteMeta[]>([]);
 const detailsOpen = ref(false);
 const liveTitle = ref("");
-const retrying = ref(false);
 const reloading = ref(false);
 const iconBusy = ref(false);
 
-let debounce: ReturnType<typeof setTimeout> | null = null;
-// The document as the service last held it for this screen, read or saved: what another writer's save and the
-// reader's unsent words were both made from.
-let baseDoc: Note["doc"] | null = null;
-// The follow of another writer's save under way, and whether another save was heard while it ran.
-let following: Promise<void> | null = null;
-let followAgain = false;
 let unloadGuard: ((event: BeforeUnloadEvent) => void) | null = null;
-
-const changed = computed(() => holdsChange(saveState.value));
 
 // What the reader holds of the note: a `read` share and the trash open it read only; only the owner
 // shares it and moves it to the trash.
@@ -136,6 +121,20 @@ const owns = computed(() => note.value?.access === "owner");
 const shared = computed(() => note.value !== null && note.value.access !== "owner");
 
 const blobs = computed(() => noteBlobSource(props.noteKey.id, props.noteKey.owner, readonly.value));
+
+// The note saving itself, and another writer's save taken into it.
+const saving = useSaving(props.api, () => props.noteKey, {
+  note,
+  editor: () => editor.value,
+  heard: () => (props.trashed ? null : props.noteSaved),
+  saved: (meta) => emit("saved", meta),
+  followed: () => {
+    readTitle();
+    count();
+    comments.placesChanged();
+  }
+});
+const { state: saveState, changed, retrying } = saving;
 
 // The comments: started, answered and resolved by whoever writes the note, read by every member.
 const comments = useComments(
@@ -216,8 +215,7 @@ async function read(): Promise<void> {
     const found = await props.api.read(props.noteKey, { opened: !props.trashed, trashed: props.trashed });
 
     note.value = found;
-    baseDoc = found.doc;
-    saveState.value = initialSaveState(found);
+    saving.begin(found);
     liveTitle.value = found.title;
     holding.value = { words: 0 };
     readCount.value += 1;
@@ -249,123 +247,22 @@ function saveKey(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopPropagation();
 
-  if (debounce !== null) {
-    clearTimeout(debounce);
-    debounce = null;
-  }
-
-  void flush();
+  void saving.sendNow();
 }
 
 onBeforeUnmount(() => {
   if (unloadGuard !== null) removeEventListener("beforeunload", unloadGuard);
 
   removeEventListener("keydown", saveKey, true);
-
-  if (debounce !== null) clearTimeout(debounce);
+  saving.stop();
 });
 
 function onEdit(): void {
   if (readonly.value) return;
 
-  saveState.value = nextSaveState(saveState.value, { type: "edited" });
+  saving.edited();
   count();
   comments.placesChanged();
-  queueSave();
-}
-
-/** Sends what the editor holds a moment from now, the moment starting again with each change. */
-function queueSave(): void {
-  if (debounce !== null) clearTimeout(debounce);
-
-  debounce = setTimeout(() => {
-    debounce = null;
-    void flush();
-  }, 800);
-}
-
-// Another writer's save of the open note — another window, a member, an agent's tool — is taken into it as it is
-// heard: a save of the screen's own is passed over by its version, and one heard while a save of the screen's is
-// on its way is remembered and followed once that save has answered, at once where it came back behind.
-watch(
-  () => props.noteSaved,
-  (event) => {
-    const held = note.value;
-    const version = event?.data.version;
-
-    if (event === null || held === null || props.trashed || version === undefined) return;
-    if (event.data.noteId !== held.id || event.data.owner !== held.owner) return;
-    if (saveState.value.kind === "saving") {
-      saveState.value = nextSaveState(saveState.value, { type: "heard", version });
-
-      return;
-    }
-    if (saveState.value.kind === "conflict") return;
-    if (version <= (versionOf(saveState.value) ?? 0)) return;
-
-    void followSave();
-  }
-);
-
-/** Takes the note as the service now holds it into the open document, one follow at a time. */
-function followSave(): Promise<void> {
-  if (following !== null) {
-    followAgain = true;
-
-    return following;
-  }
-
-  following = (async () => {
-    do {
-      followAgain = false;
-      await followOnce();
-    } while (followAgain);
-  })().finally(() => {
-    following = null;
-  });
-
-  return following;
-}
-
-/** Reads the note and writes it into the open document where it differs: whole where nothing is unsent, laid
- * under the reader's unsent words block by block otherwise, which then go to the service at the version read.
- * Where the two cannot be laid together, the note stands in conflict for the reader to reload, as before. */
-async function followOnce(): Promise<void> {
-  const held = note.value;
-  let found: Note;
-
-  if (held === null || baseDoc === null) return;
-
-  try {
-    found = await props.api.read(props.noteKey, { opened: false, trashed: false });
-  } catch {
-    return;
-  }
-
-  if (saveState.value.kind === "saving") saveState.value = nextSaveState(saveState.value, { type: "heard", version: found.version });
-  if (note.value !== held || saveState.value.kind === "saving" || saveState.value.kind === "conflict") return;
-  if (found.version <= (versionOf(saveState.value) ?? 0)) return;
-
-  const unsent = holdsChange(saveState.value);
-  const mine = unsent ? (snapshot()?.doc ?? null) : null;
-  const next = mine === null ? found.doc : laidTogether(baseDoc, mine, found.doc);
-
-  if (next === null) {
-    saveState.value = nextSaveState(saveState.value, { type: "conflict", note: found });
-
-    return;
-  }
-
-  editor.value?.follow(next);
-  baseDoc = found.doc;
-  note.value = { ...found, doc: held.doc };
-  saveState.value = nextSaveState(saveState.value, { type: "followed", meta: found, unsent });
-  emit("saved", found);
-  readTitle();
-  count();
-  comments.placesChanged();
-
-  if (unsent) queueSave();
 }
 
 /** The count of what the note holds, read from the document the editor holds. */
@@ -375,13 +272,9 @@ function count(): void {
   holding.value = exposed?.holding?.() ?? holding.value;
 }
 
-function snapshot(): { doc: Note["doc"]; title: string } | null {
-  return editor.value?.snapshot() ?? null;
-}
-
 /** The note's title as the open document holds it, which the talk names it by. */
 function readTitle(): void {
-  liveTitle.value = snapshot()?.title ?? note.value?.title ?? "";
+  liveTitle.value = editor.value?.snapshot()?.title ?? note.value?.title ?? "";
 }
 
 const titleLine = computed(() => {
@@ -440,14 +333,7 @@ async function bookmarkLine(pos?: number): Promise<void> {
 
   if (line === null) return;
 
-  if (line.wrote) {
-    if (debounce !== null) {
-      clearTimeout(debounce);
-      debounce = null;
-    }
-
-    await flush();
-  }
+  if (line.wrote) await saving.sendNow();
 
   emit("line", { block: line.block, quote: line.quote });
 }
@@ -463,67 +349,12 @@ function readCaret(open: boolean): void {
   caretMarked.value = block !== null && props.markedLines.includes(block);
 }
 
-/** Sends what the editor holds, naming the version it was made from (`docs/api.md`, 「Notes」). */
-async function flush(): Promise<void> {
-  const held = note.value;
-
-  if (held === null || !holdsChange(saveState.value)) return;
-
-  const before = saveState.value;
-
-  saveState.value = nextSaveState(before, { type: "flush" });
-
-  if (saveState.value === before) return;
-
-  const taken = snapshot();
-
-  try {
-    const meta = await props.api.save(props.noteKey, {
-      version: versionOf(saveState.value) ?? held.version,
-      doc: taken?.doc
-    });
-
-    const missed = missedWhileSaving(saveState.value, meta);
-
-    note.value = { ...held, ...meta, doc: held.doc };
-    baseDoc = taken?.doc ?? baseDoc;
-    saveState.value = nextSaveState(saveState.value, { type: "answered", meta });
-    emit("saved", meta);
-    if (missed) void followSave();
-  } catch (error) {
-    if (error instanceof Refusal && error.status === 409 && error.note !== undefined) {
-      // Another writer saved first: the change is laid on what they saved and sent again.
-      saveState.value = nextSaveState(saveState.value, { type: "behind" });
-      void followSave();
-    } else if (error instanceof Unreachable) {
-      saveState.value = nextSaveState(saveState.value, { type: "unreachable" });
-    } else {
-      const code = error instanceof Refusal ? error.code : "failed";
-
-      saveState.value = nextSaveState(saveState.value, { type: "refused", code });
-    }
-  }
-}
-
-async function retrySave(): Promise<void> {
-  if (saveState.value.kind === "conflict" || retrying.value) return;
-
-  retrying.value = true;
-  saveState.value = nextSaveState(saveState.value, { type: "edited" });
-
-  try {
-    await flush();
-  } finally {
-    retrying.value = false;
-  }
-}
-
 async function reloadNote(): Promise<void> {
   if (reloading.value) return;
 
   reloading.value = true;
 
-  if (debounce !== null) clearTimeout(debounce);
+  saving.stop();
 
   try {
     await read();
@@ -543,7 +374,7 @@ function keepsThisNote(to: RouteLocationNormalized): boolean {
 async function guard(to: RouteLocationNormalized): Promise<boolean> {
   if (keepsThisNote(to) || !changed.value) return true;
 
-  await flush();
+  await saving.flush();
 
   if (!changed.value) return true;
 
@@ -791,7 +622,7 @@ const iconShown = computed(() => note.value?.icon ?? "");
         <div v-else-if="saveState.kind === 'offline' || saveState.kind === 'refused'" class="flex min-h-11 shrink-0 items-center gap-3 border-b border-default bg-error/10 px-4 text-sm text-error" role="alert">
           <UIcon :name="saveState.kind === 'offline' ? 'i-material-symbols-cloud-off-outline' : 'i-material-symbols-error-outline'" class="size-5 shrink-0" />
           <span class="min-w-0 flex-1">{{ saveState.kind === "refused" && $te(`note.error.${saveState.code}`) ? $t(`note.error.${saveState.code}`) : saveState.kind === "refused" ? $t("note.status.refused") : $t("note.status.offline") }}</span>
-          <UButton size="sm" color="neutral" variant="subtle" icon="i-material-symbols-refresh" :loading="retrying" :label="$t('note.action.retry')" @click="retrySave" />
+          <UButton size="sm" color="neutral" variant="subtle" icon="i-material-symbols-refresh" :loading="retrying" :label="$t('note.action.retry')" @click="saving.retry" />
         </div>
 
         <NoteEditor
