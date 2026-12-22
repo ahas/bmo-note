@@ -84,7 +84,9 @@ impl Accounts {
       let implied = held == relation
         || (relation != "act_for" && (held == "owner" || (held == "editor" && relation == "viewer")));
 
-      (who == subject || (who == "service:*" && subject.starts_with("service:"))) && implied && (on == object || on == kind)
+      (who == subject || (who == "service:*" && subject.starts_with("service:")))
+        && implied
+        && (on == object || on == kind)
     })
   }
 
