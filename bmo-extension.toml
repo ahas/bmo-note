@@ -10,6 +10,7 @@ description = "Writes notes as rich-text documents, links them to one another an
 icon_name = "i-material-symbols-edit-note-outline"
 categories = ["app"]
 repository = "https://github.com/ahas/bmo-note"
+category = "files-documents"
 
 [contributes]
 apps = ["note"]
