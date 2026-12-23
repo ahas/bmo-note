@@ -26,6 +26,7 @@ test_setup = ["cd client && bun scripts/install.ts"]
 [attach]
 name = { en = "Notes", ko = "노트" }
 icon = "i-material-symbols-edit-note-outline"
+removal = "/accounts"
 
 [[attach.links]]
 kind = "note"

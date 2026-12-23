@@ -109,3 +109,53 @@ why = "The testbed probes the unit's health."
 # no relation: the calls of agency, the account service and the receiver are calls on those units' objects, which
 #   they declare and judge.
 # no relation: a share link's own tuple is written as each link is made, never designed.
+
+# What the core gives this service today, asked for by itself (bmo-app-sdk's docs/attach.md).
+
+[[relation]]
+subject = "service:note"
+relation = "member"
+object = "web/account-service:root"
+why = "note calls the account service under its own key"
+
+[[relation]]
+subject = "service:note"
+relation = "act_for"
+object = "web/user:*"
+why = "note acts for the people it names in Owner-Key"
+
+[[relation]]
+subject = "service:note"
+relation = "viewer"
+object = "receiver/person:*"
+why = "The unit reads the account a session holder acts for before it acts for them."
+
+[[relation]]
+subject = "service:note"
+relation = "editor"
+object = "agency/route:role-agents"
+why = "The note unit stands the Agent of a talk over a note and speaks with it."
+
+[[relation]]
+subject = "service:note"
+relation = "editor"
+object = "agency/route:slot-requests"
+why = "The note unit stands the Agent of a talk over a note and speaks with it."
+
+[[relation]]
+subject = "service:note"
+relation = "editor"
+object = "agency/route:sessions"
+why = "The note unit stands the Agent of a talk over a note and speaks with it."
+
+[[relation]]
+subject = "service:note"
+relation = "viewer"
+object = "agency/route:supervisors"
+why = "The note unit reads whose a supervisor is."
+
+[[relation]]
+subject = "service:note"
+relation = "editor"
+object = "brain/declaration:*"
+why = "The note unit declares and withdraws its own standing set in every agent's brain; a key stands for its own unit's set alone."
