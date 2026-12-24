@@ -88,15 +88,22 @@ impl Receiver {
   }
 
   /// What `supervisor` acts as: its own owner account, never another's, beside the reading of the turn it is
-  /// answering.
-  pub async fn acting_for(&self, supervisor: &str) -> Result<ActingAccount, ReceiverError> {
+  /// answering, in `room` alone where one is named.
+  pub async fn acting_for(
+    &self,
+    supervisor: &str,
+    room: Option<i64>,
+  ) -> Result<ActingAccount, ReceiverError> {
+    let room = room.map(|room| room.to_string());
+    let mut query = vec![("supervisor", supervisor)];
+    query.extend(room.as_deref().map(|room| ("room", room)));
     let unreached = |why: String| ReceiverError::Unreached(why);
     let request = |bearer: &str| {
       self
         .http
         .get(format!("{}/acting-account", self.address))
         .bearer_auth(bearer)
-        .query(&[("supervisor", supervisor)])
+        .query(&query)
     };
     let answer = peers::under_key("the receiver", self.key.as_deref().map(&request), request(&self.token))
       .await

@@ -46,6 +46,8 @@ const ON_THEIR_WORD: [&str; 5] = ["note_delete", "note_unshare", "note_unlink", 
 #[derive(Default)]
 struct Asked {
   supervisors: Vec<String>,
+  /// The room named in each question to the receiver, none where it named none.
+  rooms: Vec<Option<String>>,
   /// The `Authorization` of every call the receiver took.
   bearers: Vec<String>,
   service: usize,
@@ -67,6 +69,7 @@ async fn acting_account(
   }
   let supervisor = query.get("supervisor").cloned().unwrap_or_default();
   asked.lock().expect("the record opens").supervisors.push(supervisor.clone());
+  asked.lock().expect("the record opens").rooms.push(query.get("room").cloned());
   let told = |account: &str, personal_round: Option<bool>| ActingAccount {
     supervisor: Some(supervisor.clone()),
     account: account.parse().expect("a number"),
@@ -538,6 +541,28 @@ async fn a_turn_not_the_person_s_own_and_a_holder_with_no_account_are_refused_be
     names.len() * 3,
     "the empty holder is refused before the receiver is asked"
   );
+}
+
+#[tokio::test]
+async fn the_receiver_is_asked_of_the_room_the_call_comes_from() {
+  let scratch = Scratch::make("tool-room");
+  let record = Shared::default();
+  let service =
+    on_port(Router::new().route("/{*rest}", any(counted)).with_state(Arc::clone(&record))).await;
+  let root = data_root(&scratch, &service, &receiver(&record).await);
+  std::fs::write(
+    root.join("run.json"),
+    json!({ "person": false, "env": { "BMO_RUN_CHAT": "-910" } }).to_string(),
+  )
+  .expect("the run is written");
+
+  let unplaced = call(&root, "note_list", FIRST_HOLDER, json!({}));
+  let mut placed: Value = serde_json::from_str(&unplaced).expect("the call reads");
+  placed["session"]["labels"] = json!({ "place": root });
+  answer(&placed.to_string()).await;
+  answer(&unplaced).await;
+
+  assert_eq!(record.lock().expect("the record opens").rooms, [Some("-910".to_owned()), None]);
 }
 
 /// Arguments each entry takes, as a caller writes them, naming the note `FIRST:plan`.

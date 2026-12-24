@@ -30,7 +30,7 @@ its JSON in the unit's own store, with its links and comment threads, and edited
 - **Versions:** the set's, read off the git tags when a build is made, as bmo-chat's `docs/conventions.md`
   「Versions」 states; the manifests' version fields are placeholders that never move; no sibling version pins.
 - Depend only on the shared crates this repository's manifests name, base libraries it is
-  declared to take and the receiver's public client `receiver-client`, for the type of its answers; other units through their documented APIs, over HTTP on the road the transport gives
+  declared to take and the receiver's public client `receiver-client`, for the type of its answers and the room a call comes from; other units through their documented APIs, over HTTP on the road the transport gives
   them. The note service calls agency, for the
   Agent's asks, and the account service, for the people search; its hosted tool calls the receiver, for whom a
   call acts for, and the service (`docs/api.md`, 「Calls the note service makes」, 「The hosted tool」).

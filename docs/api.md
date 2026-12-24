@@ -491,8 +491,10 @@ capability `room.tools`.
 Every call acts for one person, and only one road decides who:
 
 - The session record's holder, the supervisor the call is made under, is asked of the receiver at `[receiver]
-  address` under `[receiver] token`, `GET /acting-account?supervisor=<holder>`. The receiver answers that
-  supervisor's own owner account and whether every word of the turn it is answering is that person's own.
+  address` under `[receiver] token`, `GET /acting-account?supervisor=<holder>&room=`. The receiver answers that
+  supervisor's own owner account and whether every word of the turn it is answering is that person's own. `room`
+  is the room the call comes from, and its turn alone is judged; where the call's room is unknown it is left out
+  and every turn under way is judged.
 - The call is refused before the note service is called where the record names no holder, where the receiver
   refuses the supervisor as standing for no account of its own (`unknown-supervisor`, `units-supervisor`,
   `no-owner-account`), where the receiver is not reached or refuses the tool's own call (said as the receiver
@@ -634,7 +636,7 @@ this service alike, and under the token the settings hold where that is refused.
 | the account service | `PUT /attachments` | what the note offers to be linked, stated at start by the service skeleton at the address `env/web.env` names (bmo-app-sdk's `docs/attach.md`) |
 | the account service | `POST /callers/check`, `PUT /relations/designed` | what the unit behind a caller's key holds (「Who calls」), and the note's own design, declared at start |
 
-The hosted tool, a process of its own, calls the receiver, `GET /acting-account?supervisor=`, for whom a call acts
+The hosted tool, a process of its own, calls the receiver, `GET /acting-account?supervisor=&room=`, for whom a call acts
 for, and the note service's own control port (「The hosted tool」); the service itself calls the receiver for
 nothing.
 

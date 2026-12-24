@@ -13,14 +13,15 @@ pub struct Person {
 }
 
 /// The person the session's holder `supervisor` acts for, refused with the English sentence the caller reads
-/// before anything of a note is reached.
-pub async fn decide(settings: &Settings, supervisor: &str) -> Result<Person, String> {
+/// before anything of a note is reached. The turn is judged by the calling `room` alone, and by every round
+/// where it is unknown.
+pub async fn decide(settings: &Settings, supervisor: &str, room: Option<i64>) -> Result<Person, String> {
   if supervisor.trim().is_empty() {
     return Err("the session names no one holding it, so the call has no person to act for".to_owned());
   }
   let asked = |why: ReceiverError| format!("the receiver could not be asked: {why}");
   let receiver = Receiver::of(settings).map_err(asked)?;
-  let acting = receiver.acting_for(supervisor).await.map_err(|why| {
+  let acting = receiver.acting_for(supervisor, room).await.map_err(|why| {
     if why.is_no_account() {
       format!("{supervisor} has no account of its own to act as, so no note is reached for it: {why}")
     } else {
