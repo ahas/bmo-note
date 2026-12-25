@@ -72,7 +72,7 @@ bmo-console-face = { path = "../../base/chat/console-face" }
 receiver-client.workspace = true
 # The binary's command line.
 clap.workspace = true
-# The settings: the built-in defaults, the deployment's files and the environment, layered in that order.
+# The settings the hosted tool reads: the built-in defaults and the deployment's own file.
 config.workspace = true
 # The event stream, read as it comes.
 futures-util.workspace = true
