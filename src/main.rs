@@ -55,7 +55,7 @@ async fn health(settings: &Settings) -> Result<(), String> {
 async fn main() -> ExitCode {
   let Command { verb } = Command::parse();
   if let Verb::Settle = verb {
-    return match bmo_note::settle::retire_console_lines() {
+    return match bmo_app_settings::retire_console_lines("NOTE") {
       Ok(_) => ExitCode::SUCCESS,
       Err(why) => {
         eprintln!("bmo-note: {why}");

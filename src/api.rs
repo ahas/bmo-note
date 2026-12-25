@@ -10,6 +10,8 @@ use axum::extract::DefaultBodyLimit;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
+use bmo_app_service::bearer;
+pub(crate) use bmo_app_service::header_text;
 use axum::middleware;
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post, put};
@@ -100,19 +102,6 @@ pub(crate) struct Caller {
   pub service: bool,
   /// The account the call answers for: the reader's key, or the service token's `owner`.
   pub owner: String,
-}
-
-fn bearer(headers: &HeaderMap) -> Option<&str> {
-  headers
-    .get(header::AUTHORIZATION)?
-    .to_str()
-    .ok()?
-    .strip_prefix("Bearer ")
-    .map(str::trim)
-}
-
-pub(crate) fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-  headers.get(name)?.to_str().ok().map(str::trim).filter(|value| !value.is_empty())
 }
 
 /// Whether the call's `Owner-Role` names the platform administrator; the caller settles whose word it is.

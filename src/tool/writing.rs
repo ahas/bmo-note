@@ -63,7 +63,7 @@ pub struct NoteMake;
 
 crate::tool_entry!(NoteMake);
 
-impl Entry for NoteMake {
+impl Entry<Calling> for NoteMake {
   const NAME: &'static str = "note_make";
 
   fn schemas(&self) -> Schemas {
@@ -129,7 +129,7 @@ pub struct NoteChange;
 
 crate::tool_entry!(NoteChange);
 
-impl Entry for NoteChange {
+impl Entry<Calling> for NoteChange {
   const NAME: &'static str = "note_change";
 
   fn schemas(&self) -> Schemas {
@@ -177,7 +177,7 @@ pub struct NoteMove;
 
 crate::tool_entry!(NoteMove);
 
-impl Entry for NoteMove {
+impl Entry<Calling> for NoteMove {
   const NAME: &'static str = "note_move";
 
   fn schemas(&self) -> Schemas {
@@ -232,7 +232,7 @@ pub struct NoteDelete;
 
 crate::tool_entry!(NoteDelete);
 
-impl Entry for NoteDelete {
+impl Entry<Calling> for NoteDelete {
   const NAME: &'static str = "note_delete";
 
   fn schemas(&self) -> Schemas {
@@ -272,7 +272,7 @@ pub struct NoteRestore;
 
 crate::tool_entry!(NoteRestore);
 
-impl Entry for NoteRestore {
+impl Entry<Calling> for NoteRestore {
   const NAME: &'static str = "note_restore";
 
   fn schemas(&self) -> Schemas {
@@ -325,7 +325,7 @@ pub struct NoteMembers;
 
 crate::tool_entry!(NoteMembers);
 
-impl Entry for NoteMembers {
+impl Entry<Calling> for NoteMembers {
   const NAME: &'static str = "note_members";
 
   fn schemas(&self) -> Schemas {
@@ -358,7 +358,7 @@ pub struct NoteShare;
 
 crate::tool_entry!(NoteShare);
 
-impl Entry for NoteShare {
+impl Entry<Calling> for NoteShare {
   const NAME: &'static str = "note_share";
 
   fn schemas(&self) -> Schemas {
@@ -392,7 +392,7 @@ pub struct NoteUnshare;
 
 crate::tool_entry!(NoteUnshare);
 
-impl Entry for NoteUnshare {
+impl Entry<Calling> for NoteUnshare {
   const NAME: &'static str = "note_unshare";
 
   fn schemas(&self) -> Schemas {
@@ -436,7 +436,7 @@ pub struct NoteLink;
 
 crate::tool_entry!(NoteLink);
 
-impl Entry for NoteLink {
+impl Entry<Calling> for NoteLink {
   const NAME: &'static str = "note_link";
 
   fn schemas(&self) -> Schemas {
@@ -476,7 +476,7 @@ pub struct NoteUnlink;
 
 crate::tool_entry!(NoteUnlink);
 
-impl Entry for NoteUnlink {
+impl Entry<Calling> for NoteUnlink {
   const NAME: &'static str = "note_unlink";
 
   fn schemas(&self) -> Schemas {
@@ -518,7 +518,7 @@ pub struct NotePeople;
 
 crate::tool_entry!(NotePeople);
 
-impl Entry for NotePeople {
+impl Entry<Calling> for NotePeople {
   const NAME: &'static str = "note_people";
 
   fn schemas(&self) -> Schemas {

@@ -1,6 +1,7 @@
 //! The service's wire types (`docs/api.md`): what each route takes and answers, in the platform's format.
 
 use schemars::JsonSchema;
+pub use bmo_app_events::StreamEvent;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -442,15 +443,6 @@ pub struct Health {
   /// Null when ready.
   pub reason: Option<String>,
   pub version: String,
-}
-
-/// One event the service publishes.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct StreamEvent {
-  pub id: i64,
-  pub kind: String,
-  pub at: i64,
-  pub data: Value,
 }
 
 /// Which events to read.

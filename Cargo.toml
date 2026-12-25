@@ -13,6 +13,9 @@ license = "MIT"
 async-trait = "0.1.92"
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 base64 = "0.22.1"
+bmo-app-events = { path = "../../base/app-sdk/crates/events" }
+bmo-app-settings = { path = "../../base/app-sdk/crates/settings" }
+bmo-app-tool = { path = "../../base/app-sdk/crates/tool" }
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport" }
 receiver-client = { path = "../receiver/crates/receiver-client" }
 clap = { version = "4.6.7", features = ["derive", "env"] }
@@ -55,6 +58,12 @@ axum.workspace = true
 base64.workspace = true
 # The shared service skeleton: the answer envelope, the serving loop and the health checks.
 bmo-app-service = { path = "../../base/app-sdk/crates/service" }
+# The window of the events the service publishes and its live tail.
+bmo-app-events.workspace = true
+# The layered read of the settings and what an earlier install left behind.
+bmo-app-settings.workspace = true
+# The hosted tool's protocol, its entries and what each answers.
+bmo-app-tool.workspace = true
 # The road a call to another unit of this machine takes: the socket beside its port where one answers.
 bmo-app-transport.workspace = true
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console plugin contract.

@@ -94,7 +94,7 @@ pub struct NoteList;
 
 crate::tool_entry!(NoteList);
 
-impl Entry for NoteList {
+impl Entry<Calling> for NoteList {
   const NAME: &'static str = "note_list";
 
   fn schemas(&self) -> Schemas {
@@ -189,7 +189,7 @@ pub struct NoteSearch;
 
 crate::tool_entry!(NoteSearch);
 
-impl Entry for NoteSearch {
+impl Entry<Calling> for NoteSearch {
   const NAME: &'static str = "note_search";
 
   fn schemas(&self) -> Schemas {
@@ -272,7 +272,7 @@ pub struct NoteRead;
 
 crate::tool_entry!(NoteRead);
 
-impl Entry for NoteRead {
+impl Entry<Calling> for NoteRead {
   const NAME: &'static str = "note_read";
 
   fn schemas(&self) -> Schemas {
@@ -316,7 +316,7 @@ pub struct NoteFolders;
 
 crate::tool_entry!(NoteFolders);
 
-impl Entry for NoteFolders {
+impl Entry<Calling> for NoteFolders {
   const NAME: &'static str = "note_folders";
 
   fn schemas(&self) -> Schemas {
