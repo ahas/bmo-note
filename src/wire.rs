@@ -1,7 +1,7 @@
 //! The service's wire types (`docs/api.md`): what each route takes and answers, in the platform's format.
 
-use schemars::JsonSchema;
 pub use bmo_app_events::StreamEvent;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

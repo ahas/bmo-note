@@ -10,11 +10,11 @@ use axum::extract::DefaultBodyLimit;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use bmo_app_service::bearer;
-pub(crate) use bmo_app_service::header_text;
 use axum::middleware;
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post, put};
+use bmo_app_service::bearer;
+pub(crate) use bmo_app_service::header_text;
 use bmo_console_face::{ConsoleFace, OWNER_KEY_HEADER, OWNER_ROLE_HEADER};
 use serde::de::DeserializeOwned;
 
