@@ -8,15 +8,14 @@ use reqwest::Method;
 use serde_json::{Value, json};
 
 use crate::standin::{
-  KEY_ACTING, KEY_AGENCY, KEY_PROJECT, KEY_STRANGER, KEY_TESTBED, KEY_UNKNOWN, KEY_WEB, Stood, Tuple,
-  keyed_settings, stand_designed,
+  KEY_ACTING, KEY_AGENCY, KEY_STRANGER, KEY_TESTBED, KEY_UNKNOWN, KEY_WEB, Stood, Tuple, keyed_settings,
+  stand_designed,
 };
 use crate::support::{CONSOLE, Ran, Scratch, TOKEN, answered, held_port, sample_doc};
 
 const OWNER: &str = "7";
 const ADMINISTRATOR: &str = "1";
 const OTHER: &str = "8";
-const SOURCE: &str = "/project-source/find";
 
 /// The service over an account service holding the note's own declaration, the owner's note `n1` standing.
 struct Served {
@@ -113,7 +112,7 @@ async fn a_unit_no_line_names_reads_the_named_readers_linked_notes_and_nothing_e
 
   assert_eq!(served.status(Method::GET, &find, KEY_UNKNOWN, Some(OWNER)).await, 403);
   assert_eq!(served.status(Method::GET, &find, KEY_STRANGER, None).await, 403);
-  for path in ["/notes", "/notes/n1", SOURCE, "/events", "/shares/some-token", "/health"] {
+  for path in ["/notes", "/notes/n1", "/events", "/shares/some-token", "/health"] {
     assert_eq!(served.status(Method::GET, path, KEY_STRANGER, Some(OWNER)).await, 403, "{path}");
   }
 }
@@ -141,7 +140,7 @@ async fn a_key_holding_no_line_is_refused_even_where_its_unit_acts_for_the_perso
 
   // The person may, and the first unit acts for them: the unit's own line is what is missing.
   for key in [KEY_ACTING, KEY_UNKNOWN] {
-    for path in ["/notes", "/notes/n1", SOURCE, "/events"] {
+    for path in ["/notes", "/notes/n1", "/events"] {
       assert_eq!(served.status(Method::GET, path, key, Some(OWNER)).await, 403, "{key} {path}");
     }
     for path in ["/shares/some-token", "/health", "/accounts/9/removal"] {
@@ -154,9 +153,7 @@ async fn a_key_holding_no_line_is_refused_even_where_its_unit_acts_for_the_perso
 async fn each_unit_reaches_its_own_class_of_routes_alone() {
   let served = served("classes").await;
 
-  assert_eq!(served.status(Method::GET, SOURCE, KEY_PROJECT, Some(OWNER)).await, 200);
-  assert_eq!(served.status(Method::GET, SOURCE, KEY_WEB, Some(OWNER)).await, 403);
-  assert_eq!(served.status(Method::GET, "/notes", KEY_PROJECT, Some(OWNER)).await, 403);
+  assert_eq!(served.status(Method::GET, "/project-source/find", KEY_WEB, Some(OWNER)).await, 404);
   assert_eq!(served.status(Method::GET, "/health", KEY_TESTBED, None).await, 200);
   assert_eq!(served.status(Method::GET, "/health", KEY_WEB, None).await, 403);
   assert_eq!(served.status(Method::GET, "/health", TOKEN, None).await, 200);
@@ -168,7 +165,6 @@ async fn a_key_naming_no_person_is_never_the_platform() {
 
   // The console's key holds the screens, and still needs the person the route is for.
   assert_eq!(served.status(Method::GET, "/notes?owner=7", KEY_WEB, None).await, 403);
-  assert_eq!(served.status(Method::GET, SOURCE, KEY_PROJECT, None).await, 403);
   assert_eq!(served.status(Method::GET, "/notes", KEY_WEB, Some("someone")).await, 403);
   // The whole stream is the one thing read for nobody, and by the console alone.
   assert_eq!(served.status(Method::GET, "/events", KEY_WEB, None).await, 200);

@@ -21,7 +21,6 @@ pub const ACCOUNTS_TOKEN: &str = "accounts-token";
 pub const KEY_OWN: &str = "key-note";
 pub const KEY_WEB: &str = "key-web";
 pub const KEY_AGENCY: &str = "key-agency";
-pub const KEY_PROJECT: &str = "key-project";
 pub const KEY_TESTBED: &str = "key-testbed";
 /// A unit that acts for every person and holds no line of the note's.
 pub const KEY_ACTING: &str = "key-acting";
@@ -245,7 +244,6 @@ pub async fn stand_accounts() -> (String, Stood) {
     (KEY_OWN, "note"),
     (KEY_WEB, "web"),
     (KEY_AGENCY, "agency"),
-    (KEY_PROJECT, "project"),
     (KEY_TESTBED, "testbed"),
     (KEY_ACTING, "acting"),
     (KEY_STRANGER, "shelf"),

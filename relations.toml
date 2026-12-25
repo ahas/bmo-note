@@ -1,7 +1,6 @@
 # What this unit's own design allows, declared to the account service under the unit's key every time it starts
 # (docs/api.md, 「Who calls」). Each line's object stands in this unit's own namespace. The classes of route a key
-# is judged on are `note/screen:*` (every route of the screens and the tool), `note/source:*` (the three reads of a
-# project's source), `note/link:*` (the reads a share link's holder makes), `note/link-read:root` (the
+# is judged on are `note/screen:*` (every route of the screens and the tool), `note/link:*` (the reads a share link's holder makes), `note/link-read:root` (the
 # three reads of a linked note), `note/removal:*` (the removal of an
 # account or a unit), `note/stream:events` (the whole event stream), `note/health:root` and the console's own
 # standing.
@@ -63,19 +62,6 @@ relation = "editor"
 object = "note/screen:*"
 why = "The note tool lists, reads, writes, moves, deletes and shares notes."
 
-# The project unit reads a person's own notes as a source a project links.
-[[relation]]
-subject = "service:project"
-relation = "act_for"
-object = "note/user:*"
-why = "The project unit reads the notes of the reader a project source names."
-
-[[relation]]
-subject = "service:project"
-relation = "viewer"
-object = "note/source:*"
-why = "The project unit finds, resolves and reads a note of the reader's."
-
 # What attaches (bmo-app-sdk's docs/attach.md): any registered unit reads the notes of the reader it names.
 [[relation]]
 subject = "service:*"
@@ -83,18 +69,12 @@ relation = "viewer"
 object = "note/link-read:root"
 why = "Any registered unit finds, resolves and reads a note of the reader's to link it."
 
-# Every signed-in person uses the screens and has their own notes read as a project's source.
+# Every signed-in person uses the screens.
 [[relation]]
 subject = "user:*"
 relation = "editor"
 object = "note/screen:*"
 why = "Every signed-in person uses the screens; what they reach is judged on their notes and the shares."
-
-[[relation]]
-subject = "user:*"
-relation = "viewer"
-object = "note/source:*"
-why = "Every signed-in person links their own notes to a project."
 
 # The deployment's health probe.
 [[relation]]

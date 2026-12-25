@@ -11,7 +11,7 @@ search, links and comments, and shows the notes through a console bundle under i
 - The editor is Nuxt UI's (`UEditor` and its menus), the component library every console screen is
   built from, over TipTap and ProseMirror, all MIT. The unit runs no other product's application or
   server and carries no other product's source.
-- The platform pattern the unit follows is bmo-calendar: a service answering a loopback port, a console
+- The platform pattern the unit follows: a service answering a loopback port, a console
   plugin bundle built as its own project, its own settings file under the data root, its own user unit,
   its own data directory, and its own `testbed.toml`.
 

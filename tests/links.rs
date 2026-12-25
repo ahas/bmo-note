@@ -1,4 +1,4 @@
-//! The note service as a project's source (`docs/api.md`, 「Linked notes」): the three reads answer the
+//! The note service's linked reads (`docs/api.md`, 「Linked notes」): the three reads answer the
 //! reader `Owner-Key` names, and nothing of a note that reader does not read.
 
 use axum::http::StatusCode;
@@ -19,22 +19,21 @@ fn as_reader(ran: &Ran, method: &str, path: &str, reader: &str) -> reqwest::Requ
 
 #[tokio::test]
 async fn a_reader_finds_resolves_and_reads_their_own_note_and_nothing_of_anothers() {
-  let (ran, _scratch) = started("source").await;
+  let (ran, _scratch) = started("linked").await;
   let (made, _) =
     answered(ran.call("POST", "/notes?owner=2").json(&note_body("n1", "Launch plan", &sample_doc(1))))
       .await;
   assert_eq!(made, StatusCode::CREATED);
   answered(ran.call("POST", "/notes?owner=3").json(&note_body("n9", "Private", &sample_doc(2)))).await;
 
-  let (_, found) = answered(as_reader(&ran, "GET", "/project-source/find?kind=note&q=Launch", "2")).await;
-  let (_, recent) = answered(as_reader(&ran, "GET", "/project-source/find?kind=note", "2")).await;
+  let (_, found) = answered(as_reader(&ran, "GET", "/links/find?kind=note&q=Launch", "2")).await;
+  let (_, recent) = answered(as_reader(&ran, "GET", "/links/find?kind=note", "2")).await;
   let (_, resolved) = answered(
-    as_reader(&ran, "POST", "/project-source/resolve", "2")
-      .json(&json!({ "refs": ["2:n1", "3:n9", "2:gone"] })),
+    as_reader(&ran, "POST", "/links/resolve", "2").json(&json!({ "refs": ["2:n1", "3:n9", "2:gone"] })),
   )
   .await;
-  let (read, text) = answered(as_reader(&ran, "GET", "/project-source/read?ref=2:n1", "2")).await;
-  let (refused, _) = answered(as_reader(&ran, "GET", "/project-source/read?ref=3:n9", "2")).await;
+  let (read, text) = answered(as_reader(&ran, "GET", "/links/read?ref=2:n1", "2")).await;
+  let (refused, _) = answered(as_reader(&ran, "GET", "/links/read?ref=3:n9", "2")).await;
 
   assert_eq!(found["items"], json!([{ "ref": "2:n1", "title": "Launch plan" }]));
   assert_eq!(recent["items"][0]["ref"], "2:n1");
@@ -49,10 +48,10 @@ async fn a_reader_finds_resolves_and_reads_their_own_note_and_nothing_of_another
 }
 
 #[tokio::test]
-async fn the_console_credential_reaches_no_source_read() {
-  let (ran, _scratch) = started("source-console").await;
+async fn the_console_credential_reaches_no_linked_read() {
+  let (ran, _scratch) = started("linked-console").await;
 
-  let (status, _) = answered(ran.as_reader("GET", "/project-source/find?kind=note", "2", "member")).await;
+  let (status, _) = answered(ran.as_reader("GET", "/links/find?kind=note", "2", "member")).await;
 
   assert_eq!(status, StatusCode::FORBIDDEN);
 }

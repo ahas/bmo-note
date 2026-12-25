@@ -1,7 +1,6 @@
 //! The notes another unit links (`docs/api.md`, 「Linked notes」): the three reads of bmo-app-sdk's attach contract,
 //! each for the reader the call, under the service token or a unit's key, names in `Owner-Key`, answering only the
-//! notes that reader reads — their own live notes and the live notes shared with them. They also stand under the
-//! project source's base.
+//! notes that reader reads — their own live notes and the live notes shared with them.
 
 use std::sync::Arc;
 
@@ -25,10 +24,6 @@ use crate::search::{index_query, indexed, terms};
 use crate::store::{Search, Views};
 use crate::wire::ListOrder;
 
-/// The base the attach contract names for the three reads.
-pub const LINKS_BASE: &str = "/links";
-/// The base the project unit's source contract reads them at.
-pub const SOURCE_BASE: &str = "/project-source";
 /// The one kind of thing the note service lets another unit link.
 pub const KIND: &str = "note";
 
@@ -38,12 +33,10 @@ const FIND_MAX: i64 = 50;
 const READ_MAX: usize = 100_000;
 
 pub fn routes() -> Router<Arc<App>> {
-  [LINKS_BASE, SOURCE_BASE].into_iter().fold(Router::new(), |router, base| {
-    router
-      .route(&format!("{base}/find"), get(find))
-      .route(&format!("{base}/resolve"), post(resolve))
-      .route(&format!("{base}/read"), get(read))
-  })
+  Router::new()
+    .route("/links/find", get(find))
+    .route("/links/resolve", post(resolve))
+    .route("/links/read", get(read))
 }
 
 /// The reader a linked read names: the service token or a unit's key, and the reader's account in `Owner-Key`.

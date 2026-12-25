@@ -40,7 +40,6 @@ with what the note's design (`relations.toml`, declared at each start under the 
 | routes | the key's unit holds | the person |
 |---|---|---|
 | `/links/*` | `viewer` on `note/link-read:root`, asked of the key alone | named by `Owner-Key` |
-| `/project-source/*` | `viewer` on `note/source:*` | named by `Owner-Key` |
 | the share reads | `viewer` on `note/link:*` | none |
 | the removal routes | on `note/removal:*`, `viewer` to read and `editor` to remove | named by `Owner-Key` where the caller names one |
 | `GET /events` naming nobody | `viewer` on `note/stream:events` | none |
@@ -439,8 +438,7 @@ relation, 503 `access-unchecked`.
 The note service attaches as bmo-app-sdk's `docs/attach.md` states: it offers the one kind `note`, declared in
 `bmo-app.toml`, and answers the three reads under `/links`, each called with the service token or a unit's key
 (「Who calls」) and the reader's account in `Owner-Key`, and each answers only the notes that reader reads: their own
-live notes and the live notes shared with them. A note's reference is `<owner>:<id>`. The same reads also stand under
-`/project-source`, for bmo-project's source contract.
+live notes and the live notes shared with them. A note's reference is `<owner>:<id>`.
 
 | Method | Path | Does |
 |---|---|---|
