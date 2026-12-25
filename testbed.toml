@@ -47,6 +47,13 @@ env_links = [{ link = "settings.local.toml", target = "env/note.toml" }]
 units = ["deploy/*.service"]
 health = "~/.local/share/bmo-note/deploy/bin/bmo-note health"
 
+# The deployed settings an earlier install wrote, brought to what this release reads
+# before it starts on them; a failure stops the flip.
+[[deploy.step]]
+id = "settle-settings"
+phase = "before-flip"
+command = "bin/bmo-note settle"
+
 # The screen the service brings to a console, whose face the deployment probes once
 # the service is up.
 [deploy.console]

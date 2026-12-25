@@ -5,6 +5,7 @@
 
 app = 1
 name = "bmo-note"
+settle = "settle"
 # The namespace the unit's objects and its key stand in at the account service.
 namespace = "note"
 description = "editable TipTap notes with links and comments, shown in the console"
@@ -74,16 +75,6 @@ token = "{{token.web.server}}"
 address = "http://127.0.0.1:{{port.receiver.server}}"
 token = "{{token.receiver.service}}"
 """
-
-[[line]]
-file = "env/web-console.env"
-key = "NOTE_ADDRESS"
-value = "http://127.0.0.1:{{port.note.server}}"
-
-[[line]]
-file = "env/web-console.env"
-key = "NOTE_TOKEN"
-value = "{{token.note.console}}"
 
 # The service's standing line in every agent's brain, held by its holder: when to reach for it.
 [[memory]]

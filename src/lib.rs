@@ -22,6 +22,7 @@ pub mod relations;
 pub mod removal;
 pub mod search;
 pub mod settings;
+pub mod settle;
 pub mod share;
 pub mod store;
 pub mod stream;

@@ -23,6 +23,7 @@ enum Verb {
   Health,
   /// Prints how a console reaches the service, as one JSON object, for a deployment's console probe.
   ConsoleReach,
+  Settle,
   /// Answers one call of the hosted tool, read from the standard input as the tool host hands it.
   Tool,
 }
@@ -53,6 +54,15 @@ async fn health(settings: &Settings) -> Result<(), String> {
 #[tokio::main]
 async fn main() -> ExitCode {
   let Command { verb } = Command::parse();
+  if let Verb::Settle = verb {
+    return match bmo_note::settle::retire_console_lines() {
+      Ok(_) => ExitCode::SUCCESS,
+      Err(why) => {
+        eprintln!("bmo-note: {why}");
+        ExitCode::FAILURE
+      }
+    };
+  }
   // The hosted tool reads the deployment's settings from the data root its call's record names, so it is
   // answered before the settings the service and the command are started with are read.
   if let Verb::Tool = verb {
@@ -69,6 +79,7 @@ async fn main() -> ExitCode {
     Ok(settings) => match verb {
       Verb::Serve => bmo_note::serve(settings).await,
       Verb::Health => health(&settings).await,
+      Verb::Settle => Ok(()),
       Verb::ConsoleReach => {
         println!("{}", bmo_note::console::reach(&settings));
         Ok(())
