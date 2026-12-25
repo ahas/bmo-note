@@ -53,6 +53,7 @@ async fn an_accounts_notes_and_its_shares_go_and_nothing_else_does() {
     counted["counts"],
     json!({ "notes": 2, "folders": 0, "member-shares": 1, "bookmarks": 0, "opened": 0 })
   );
+  assert_worded(&counted["counts"]);
   let (status, _) =
     answered(ran.as_reader("GET", &format!("/notes/n1?owner={GOING}"), STAYING, "member")).await;
   assert_eq!(status, StatusCode::OK, "a count changes nothing");
@@ -90,4 +91,14 @@ async fn a_removal_is_the_administrators_alone_and_names_a_key() {
   assert_eq!(status, StatusCode::BAD_REQUEST);
   let (status, unit) = answered(ran.call("DELETE", "/org-units/13?company=3")).await;
   assert_eq!((status, unit), (StatusCode::OK, json!({ "removed": {} })));
+}
+
+/// The delete screen words the unit and every kind the count answers, in every language.
+fn assert_worded(counts: &serde_json::Value) {
+  let words = bmo_app_service::manifest!().expect("the manifest reads").attach.expect("it attaches").words;
+  let kinds = counts.as_object().expect("the counts stand by kind").keys();
+  for key in std::iter::once("removal.unit".to_owned()).chain(kinds.map(|kind| format!("removal.kind.{kind}"))) {
+    let languages: Vec<&str> = words.get(&key).into_iter().flat_map(|said| said.keys()).map(String::as_str).collect();
+    assert_eq!(languages, ["en", "ja", "ko", "zh-CN"], "{key}");
+  }
 }

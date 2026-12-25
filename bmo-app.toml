@@ -34,6 +34,14 @@ kind = "note"
 name = { en = "Note", ko = "노트" }
 icon = "i-material-symbols-sticky-note-2-outline"
 
+[attach.words]
+"removal.unit" = { en = "Note", ko = "노트", ja = "ノート", "zh-CN" = "笔记" }
+"removal.kind.notes" = { en = "Notes", ko = "노트", ja = "ノート", "zh-CN" = "笔记" }
+"removal.kind.folders" = { en = "Folders", ko = "폴더", ja = "フォルダ", "zh-CN" = "文件夹" }
+"removal.kind.member-shares" = { en = "Shares", ko = "공유", ja = "共有", "zh-CN" = "共享" }
+"removal.kind.bookmarks" = { en = "Bookmarks", ko = "북마크", ja = "ブックマーク", "zh-CN" = "书签" }
+"removal.kind.opened" = { en = "Read records", ko = "열람 기록", ja = "閲覧記録", "zh-CN" = "阅读记录" }
+
 # The hosted tool (docs/api.md, 「The hosted tool」): `tools/note`, placed and registered at every release.
 [tool]
 name = "note"
