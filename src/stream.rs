@@ -82,7 +82,7 @@ fn resume_point(headers: &HeaderMap) -> Answer<Option<i64>> {
 }
 
 fn visible(caller: &Caller, service: bool, record: &Record) -> bool {
-  service || record.kept.iter().any(|account| *account == caller.owner)
+  service || record.kept.contains(&caller.owner)
 }
 
 async fn events(
