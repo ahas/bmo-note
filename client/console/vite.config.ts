@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync, realpathSync } from "node:fs";
-import { basename, join } from "node:path";
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
@@ -8,6 +8,7 @@ import AutoImport from "unplugin-auto-import/vite";
 import Components from "unplugin-vue-components/vite";
 import { defineConfig } from "vite";
 import { consoleBundle } from "bmo-ui/bundle/console-bundle.js";
+import { layerComponent, libraryComponent, readWords, wordsAsset } from "bmo-ui/bundle/console-parts.js";
 
 import type { Plugin } from "vite";
 
@@ -54,37 +55,7 @@ function editorBuiltIn(): Plugin {
   };
 }
 
-// The layer's components, by the name a page writes them under.
-const LAYER_COMPONENTS = new Set(readdirSync(join(root, "node_modules/bmo-ui/app/components")).map((file) => basename(file, ".vue")));
-
-/** A component of the component library, written `U<Name>`, at its own path in the library. */
-function libraryComponent(name: string) {
-  return /^U[A-Z]/.test(name) ? { name: "default", from: `@nuxt/ui/components/${name.slice(1)}.vue` } : undefined;
-}
-
-/** A component of the layer at its own path in the layer. */
-function layerComponent(name: string) {
-  return LAYER_COMPONENTS.has(name) ? { name: "default", from: `bmo-ui/app/components/${name}.vue` } : undefined;
-}
-
-/** The language pack, one file to a locale, read as one object keyed by the locale's code. */
-function readWords(): Record<string, Record<string, unknown>> {
-  const folder = join(root, "i18n");
-  const locales = readdirSync(folder).filter((file) => file.endsWith(".json")).sort();
-  return Object.fromEntries(locales.map((file) => [basename(file, ".json"), JSON.parse(readFileSync(join(folder, file), "utf8"))]));
-}
-
-const WORDS = readWords();
-
-/** The language pack written into the bundle's folder as its words. */
-function words(): Plugin {
-  return {
-    name: "note-words",
-    generateBundle() {
-      this.emitFile({ type: "asset", fileName: "words.json", source: JSON.stringify(WORDS) });
-    }
-  };
-}
+const WORDS = readWords(join(root, "i18n"));
 
 export default defineConfig({
   // A built-in editor component reads the app's configuration through Nuxt's own import, which the console's
@@ -109,7 +80,7 @@ export default defineConfig({
     Components({ dirs: [join(root, "app/components")], resolvers: [libraryComponent, layerComponent], dts: false }),
     vue(),
     tailwindcss(),
-    words()
+    wordsAsset(WORDS)
   ],
   // The target is one every console browser speaks.
   oxc: {

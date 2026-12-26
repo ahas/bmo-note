@@ -5,7 +5,7 @@
 // is either words alone, which change nothing, or one fenced block holding the whole edited note, which the patch
 // applies a changed run at a time.
 
-import { Refusal } from "./api";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 
 import type { AgentAsk } from "./api";
 

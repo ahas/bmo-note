@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { ofetch } from "ofetch";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 
-import { createNoteApi, Refusal } from "../app/domain/api";
+import { createNoteApi } from "../app/domain/api";
 
 import type { DocNode } from "../shared/types";
 
@@ -195,7 +196,7 @@ describe("the note api", () => {
     expect(failure).toBeInstanceOf(Refusal);
     expect((failure as Refusal).status).toBe(409);
     expect((failure as Refusal).code).toBe("version-conflict");
-    expect((failure as Refusal).note?.version).toBe(2);
+    expect((failure as Refusal).data.note).toMatchObject({ version: 2 });
   });
 
   test("trashes, restores and purges through the trash", async () => {

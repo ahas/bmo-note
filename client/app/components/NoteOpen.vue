@@ -11,6 +11,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import { useI18n } from "vue-i18n";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 import HintTip from "bmo-ui/app/components/HintTip.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import PropertyList from "bmo-ui/app/components/PropertyList.vue";
@@ -27,7 +28,6 @@ import NoteTalk from "./NoteTalk.vue";
 import NoteToolbar from "./NoteToolbar.vue";
 import { useComments } from "../composables/useComments";
 import { useSaving } from "../composables/useSaving";
-import { Refusal } from "../domain/api";
 import { noteBlobSource } from "../domain/blobs";
 import { clockOf, sizeOf } from "../domain/count";
 import { SCREEN_KBDS } from "../domain/keys";

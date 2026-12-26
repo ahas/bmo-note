@@ -4,6 +4,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { devHost } from "bmo-ui/bundle/dev-host.js";
+
 import type { ChildProcess } from "node:child_process";
 import type { AddressInfo } from "node:net";
 
@@ -28,8 +30,8 @@ const CONSOLE_TOKEN = "browser-test-console";
 const TOOL_HOLDER = "reader-supervisor";
 const RECEIVER_TOKEN = "browser-test-receiver";
 
-// How long a process is given to answer once started, and how often it is asked meanwhile. The dev host builds
-// the editor's sources as its first page is asked for, which takes the longest.
+// How long the service is given to answer once started, and how often it is asked meanwhile; and how long the dev
+// host is given, which builds the editor's sources as its first page is asked for and so takes the longest.
 const SERVICE_ANSWERS_MS = 30_000;
 const HOST_ANSWERS_MS = 300_000;
 const ASK_EVERY_MS = 250;
@@ -229,11 +231,13 @@ export async function stoodUp(): Promise<Stack> {
   const running: Running[] = [];
   let stopReceiver = (): void => {};
   let stopAccounts = (): void => {};
+  let hostDown: (() => Promise<void>) | undefined;
 
   mkdirSync(settings, { recursive: true });
   mkdirSync(join(data, "note"), { recursive: true });
 
   const down = async (): Promise<void> => {
+    await hostDown?.();
     for (const one of [...running].reverse()) await ended(one);
     stopReceiver();
     stopAccounts();
@@ -257,9 +261,7 @@ export async function stoodUp(): Promise<Stack> {
       ["[server]", `listen = "127.0.0.1:${servicePort}"`, `token = "${SERVICE_TOKEN}"`, "", "[receiver]", `address = "http://127.0.0.1:${receiver.port}"`, `token = "${RECEIVER_TOKEN}"`, ""].join("\n")
     );
 
-    const hostPort = await freePort();
     const service = `http://127.0.0.1:${servicePort}`;
-    const host = `http://127.0.0.1:${hostPort}`;
 
     const note = started([binary, "serve"], scratch, {
       BMO_NOTE_SETTINGS: settings,
@@ -276,17 +278,22 @@ export async function stoodUp(): Promise<Stack> {
     running.push(note);
     await answering(note, "the note service", `${service}/health`, SERVICE_ANSWERS_MS, { authorization: `Bearer ${SERVICE_TOKEN}` });
 
-    const devHost = started(["bun", "x", "nuxt", "dev", "--host", "127.0.0.1", "--port", String(hostPort)], join(CLIENT, "dev-app"), {
-      BMO_DEV_NOTE_ADDRESS: service,
-      BMO_DEV_NOTE_TOKEN: CONSOLE_TOKEN,
-      BMO_DEV_OWNER_KEY: "1",
-      BMO_DEV_OWNER_ROLE: "member"
+    const host = await devHost({
+      app: join(CLIENT, "dev-app"),
+      env: {
+        BMO_DEV_NOTE_ADDRESS: service,
+        BMO_DEV_NOTE_TOKEN: CONSOLE_TOKEN,
+        BMO_DEV_OWNER_KEY: "1",
+        BMO_DEV_OWNER_ROLE: "member"
+      },
+      screen: "/note",
+      answersMs: HOST_ANSWERS_MS,
+      stop: () => {}
     });
 
-    running.push(devHost);
-    await answering(devHost, "the dev host", `${host}/note`, HOST_ANSWERS_MS);
+    hostDown = host.down;
 
-    return { host, tool: (entry, args) => toolCalled(binary, data, entry, args), down };
+    return { host: host.address, tool: (entry, args) => toolCalled(binary, data, entry, args), down };
   } catch (why) {
     await down();
     throw why;

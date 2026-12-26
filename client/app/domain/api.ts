@@ -2,43 +2,13 @@
 // (`docs/api.md`, 「Notes」). The caller hands the call itself — through the console's relay in the
 // browser, to a stand-in in a test — so this module names no address and no fetcher.
 
+import { Refusal, sorted } from "bmo-ui/app/domain/relay-failure";
+
+import type { Call } from "bmo-ui/app/domain/relay-failure";
 import type { BookmarkAsk, DocNode, FoundNote, MemberPermission, Note, NoteBookmark, NoteComment, NoteFolder, NoteLink, NoteMember, NoteMeta, NoteThread, NotesSort, NotesView, OpenedNote, Page, SearchAsk, SharedNote } from "../../shared/types";
 
-export type Call = <T>(path: string, options?: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; query?: Record<string, string | undefined> }) => Promise<T>;
-
-/** A write the service answered with a refusal: its status and its code (`docs/api.md`, 「Codes」). */
-export class Refusal extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    /** The note as it stands, carried by a `version-conflict`. */
-    readonly note?: NoteMeta
-  ) {
-    super(message);
-  }
-}
-
-/** A call that never reached the service: the network, not the service, said no. */
-export class Unreachable extends Error {}
-
-// What the fetcher threw, sorted into the two kinds the screen answers differently: a refusal the
-// service gave, and a call that never landed, which waits to be sent again.
-function sorted(error: unknown): Error {
-  const failed = error as { response?: { status?: number; _data?: unknown }; status?: number; statusCode?: number; data?: { code?: unknown; error?: unknown; note?: unknown } } | null;
-  const status = failed?.response?.status ?? failed?.statusCode ?? failed?.status;
-
-  if (typeof status === "number" && status > 0) {
-    const data = (failed?.data ?? failed?.response?._data ?? {}) as { code?: unknown; error?: unknown; note?: unknown };
-    const code = typeof data.code === "string" ? data.code : "failed";
-    const message = typeof data.error === "string" ? data.error : String(status);
-    const note = typeof data.note === "object" && data.note !== null ? (data.note as NoteMeta) : undefined;
-
-    return new Refusal(status, code, message, note);
-  }
-
-  return new Unreachable(error instanceof Error ? error.message : String(error));
-}
+// Any status the service answered is its refusal; only a call with no answer is one that never landed.
+const UNREACHABLE: readonly number[] = [];
 
 function segment(value: string): string {
   return encodeURIComponent(value);
@@ -125,7 +95,7 @@ export function createNoteApi(call: Call): NoteApi {
     try {
       return await call<T>(path, options);
     } catch (error) {
-      throw sorted(error);
+      throw sorted(error, UNREACHABLE);
     }
   }
 

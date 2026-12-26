@@ -2,8 +2,8 @@
 // or at once where asked, and another writer's save heard meanwhile is taken into the open document.
 
 import { computed, ref, watch } from "vue";
+import { Refusal, Unreachable } from "bmo-ui/app/domain/relay-failure";
 
-import { Refusal, Unreachable } from "../domain/api";
 import { laidTogether } from "../domain/follow";
 import { holdsChange, initialSaveState, missedWhileSaving, nextSaveState, versionOf } from "../domain/save";
 
@@ -194,7 +194,7 @@ export function useSaving(api: NoteApi, key: () => NoteKey, hooks: SavingHooks) 
       hooks.saved(meta);
       if (missed) void followSave();
     } catch (error) {
-      if (error instanceof Refusal && error.status === 409 && error.note !== undefined) {
+      if (error instanceof Refusal && error.status === 409 && typeof error.data.note === "object" && error.data.note !== null) {
         // Another writer saved first: the change is laid on what they saved and sent again.
         state.value = nextSaveState(state.value, { type: "behind" });
         void followSave();

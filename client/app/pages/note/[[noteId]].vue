@@ -11,6 +11,7 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import ShareDialog from "bmo-ui/app/components/ShareDialog.vue";
 import { copyText } from "bmo-ui/app/domain/clipboard";
@@ -25,7 +26,7 @@ import NoteOpen from "../../components/NoteOpen.vue";
 import NoteSearch from "../../components/NoteSearch.vue";
 import { useNavigator } from "../../composables/useNavigator";
 import { useOwnerNames } from "../../composables/useOwnerNames";
-import { createNoteApi, Refusal } from "../../domain/api";
+import { createNoteApi } from "../../domain/api";
 import { emptyFinding, findingOf, withFinding } from "../../domain/finding";
 import { screenKeyOf, SCREEN_KBDS, typingIn } from "../../domain/keys";
 import { folderOrder, holdsFolder, NAVIGATOR_FIRST_PX, NAVIGATOR_MAX_PX, NAVIGATOR_MIN_PX, noteKeyOf, notePath, withWide } from "../../domain/navigator";
@@ -33,7 +34,8 @@ import { FIRST_SPAN, linkRoad, linkSpans, memberRoad } from "../../domain/share"
 
 import type { DropdownMenuItem, SplitterItem } from "@nuxt/ui";
 import type { RelayOptions } from "bmo-ui/app/domain/relay";
-import type { Call, NoteKey } from "../../domain/api";
+import type { Call } from "bmo-ui/app/domain/relay-failure";
+import type { NoteKey } from "../../domain/api";
 import type { Finding } from "../../domain/finding";
 import type { HeldRow } from "../../domain/drag";
 import type { NavigatorActs } from "../../components/NoteNavigator.vue";

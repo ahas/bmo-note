@@ -8,13 +8,14 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import HintTip from "bmo-ui/app/components/HintTip.vue";
 import { relayCall } from "bmo-ui/app/domain/relay";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 
 import NoteEditor from "../../../components/NoteEditor.vue";
-import { createNoteApi, Refusal } from "../../../domain/api";
+import { createNoteApi } from "../../../domain/api";
 import { sharedBlobSource } from "../../../domain/blobs";
 
 import type { RelayOptions } from "bmo-ui/app/domain/relay";
-import type { Call } from "../../../domain/api";
+import type { Call } from "bmo-ui/app/domain/relay-failure";
 import type { SharedNote } from "../../../../shared/types";
 
 const SERVICE = "note";
