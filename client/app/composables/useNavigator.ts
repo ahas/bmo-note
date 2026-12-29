@@ -110,7 +110,7 @@ export function useNavigator(api: NoteApi, service: string, said: (key: string) 
     const turn = (asked[place] = (asked[place] ?? 0) + 1);
 
     // A first read reserves its rows with a skeleton; a read again keeps the rows standing.
-    if (board.rows.length === 0) board.stand = "loading";
+    if (board.rows.length === 0 && board.stand !== "ready") board.stand = "loading";
 
     try {
       const page = await api.list(viewOf(place), undefined, sortOf(place), Math.max(SECTION_PAGE, board.rows.length), folderQuery(place));

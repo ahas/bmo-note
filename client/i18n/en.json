@@ -111,7 +111,6 @@
     },
     "empty": {
       "live": "No notes yet.",
-      "shared": "No notes are shared with you.",
       "trash": "The trash is empty.",
       "open": "No note is open.",
       "folder": "This folder is empty."

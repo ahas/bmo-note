@@ -466,7 +466,8 @@ search, links and comments, and shows the notes through a console bundle under i
     (on a phone, inside the drawer, it is the head's contained add); then the fold key on a wide screen.
   - One scrolling list of sections, each headed by its name, which folds and unfolds the section: the
     bookmarks, standing only while the reader has bookmarked something, in the order they were made; the
-    reader's own notes, as their folder tree; and the notes shared with the reader. The two last carry a sort
+    reader's own notes, as their folder tree; and the notes shared with the reader, that section hidden whole
+    once its read finds none. The two last carry a sort
     key at their head's trailing end, bmo-ui's one select (bmo-ui's `docs/components.md`, 「Choosing a
     value」) of last edited (the default), title and created, each kept in that browser with whether each
     section is folded; the own section's head carries the new folder key before it. Where nothing is kept, or
@@ -478,7 +479,7 @@ search, links and comments, and shows the notes through a console bundle under i
     a row of its own — the fold mark, the folder mark and its name — and then the notes that stand in no
     folder. Pressing a folder's row folds or unfolds it; an unfolded folder shows, one step further in, its
     own folders and then its notes in the section's order, read thirty at a time as the section's are, and
-    an empty folder one dimmed line saying so. Which folders stand unfolded is kept in that browser.
+    an empty folder one centred line saying so. Which folders stand unfolded is kept in that browser.
   - **A folder's actions stand in one menu,** from its `…` key, a right press and a held finger as a note
     row's do: new note in it, new folder in it, rename (F2), move to, bookmark or take the bookmark off,
     and delete (Delete), each key named beside its item and answered while the row holds the focus. A new
@@ -509,7 +510,7 @@ search, links and comments, and shows the notes through a console bundle under i
     alone), copy link, duplicate, move to (the owner's alone) and move to the trash (the owner's alone).
   - A section reads thirty rows at first and the next thirty as its end comes into sight, a skeleton of
     rows standing at its end while they come. The first read of each section reserves its rows with a
-    skeleton of the row's shape; an empty section is one line; a section whose read failed says so in one
+    skeleton of the row's shape; an empty own section is one centred line and an empty shared section is not drawn; a section whose read failed says so in one
     line with the key that tries again.
   - Its foot, outside the scroll: the trash, which opens a popover from the key holding the reader's
     trashed notes, newest changed first, each with the day it went to the trash, and a field that filters

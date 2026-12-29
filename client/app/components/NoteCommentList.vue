@@ -5,6 +5,7 @@
 // how many comments it holds. Pressing one opens its thread in the note, under its words.
 
 import { computed, ref } from "vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import HintTip from "bmo-ui/app/components/HintTip.vue";
 
 import type { Comments } from "../composables/useComments";
@@ -51,7 +52,7 @@ function open(thread: NoteThread): void {
     <template #content>
       <div class="flex max-h-[min(24rem,60vh)] w-80 max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain p-1" :aria-label="$t('note.comment.list')" data-comment-list>
         <p v-if="props.comments.stand.value === 'failed'" class="px-2 py-2 text-sm text-error">{{ $t("note.comment.read_failed") }}</p>
-        <p v-else-if="empty" class="px-2 py-2 text-sm text-muted">{{ $t("note.comment.empty") }}</p>
+        <EmptyState v-else-if="empty" :text="$t('note.comment.empty')" class="px-2 py-2" />
         <template v-else>
           <section v-for="group in groups" :key="group.id" class="flex flex-col">
             <p v-if="group.label !== null" class="px-2 pt-2 pb-1 text-sm text-muted">{{ group.id === "resolved" ? $t(group.label, { n: group.threads.length }) : $t(group.label) }}</p>

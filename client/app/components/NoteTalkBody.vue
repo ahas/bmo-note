@@ -5,6 +5,7 @@
 
 import { nextTick, onMounted, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 
 import type { TalkTurn } from "../domain/talk";
 
@@ -48,7 +49,7 @@ function onSend(): void {
 
 <template>
   <div class="flex h-full min-h-0 flex-col gap-4">
-    <p v-if="turns.length === 0" class="text-sm text-muted">{{ i18n.t("note.talk.empty") }}</p>
+    <EmptyState v-if="turns.length === 0" :text="i18n.t('note.talk.empty')" />
 
     <ol ref="list" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain" :aria-label="i18n.t('note.talk.title')">
       <li v-for="(turn, at) in turns" :key="at" class="flex flex-col gap-1">

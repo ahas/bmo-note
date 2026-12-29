@@ -11,6 +11,7 @@
 import { computed, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import SearchText from "bmo-ui/app/components/SearchText.vue";
 import { failureText } from "bmo-ui/app/domain/errors";
 import { useFootInView } from "bmo-ui/app/domain/foot";
@@ -367,7 +368,8 @@ const nextFailure = computed(() => (nextPages.failure.value === null ? "" : fail
         </template>
 
         <template #empty>
-          <p v-if="empty !== ''" class="px-4 py-6 text-center text-sm" :class="emptyFails ? 'text-error' : 'text-muted'">{{ empty }}</p>
+          <p v-if="empty !== '' && emptyFails" class="px-4 py-6 text-center text-sm text-error">{{ empty }}</p>
+          <EmptyState v-else-if="empty !== ''" :text="empty" class="px-4 py-6" />
           <span v-else />
         </template>
 

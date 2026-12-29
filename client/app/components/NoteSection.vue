@@ -10,6 +10,7 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 
 import NoteRow from "./NoteRow.vue";
@@ -173,9 +174,7 @@ onBeforeUnmount(() => watching?.disconnect());
               <IconButton :label="$t('note.action.retry')" icon="i-material-symbols-refresh" size="xs" @click="emit('retry')" />
             </p>
 
-            <p v-else-if="props.rows.length === 0 && !props.filled" class="flex h-8 items-center ps-4 pe-3 text-sm text-dimmed" data-empty>
-              <span class="truncate">{{ props.empty }}</span>
-            </p>
+            <EmptyState v-else-if="props.rows.length === 0 && !props.filled" :text="props.empty" class="px-4 py-1.5" data-empty />
 
             <ul v-else class="flex flex-col">
               <li v-for="note in props.rows" :key="`${note.owner}/${note.id}`">

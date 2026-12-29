@@ -12,6 +12,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, useTemplateRef, watc
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { Refusal } from "bmo-ui/app/domain/relay-failure";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import ShareDialog from "bmo-ui/app/components/ShareDialog.vue";
 import { copyText } from "bmo-ui/app/domain/clipboard";
@@ -534,7 +535,7 @@ function openNoteBinding(chosen: NoteKey & { trashed: boolean }) {
             </div>
             <div class="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-[var(--bmo-create-room)] text-center" data-note-empty>
               <UIcon name="i-material-symbols-edit-note-outline" class="size-10 text-dimmed" />
-              <p class="text-sm text-muted">{{ $t("note.empty.open") }}</p>
+              <EmptyState :text="$t('note.empty.open')" />
             </div>
             <CreateButton :label="$t('note.action.new')" :loading="board.creating.value" @click="create()" />
           </div>
@@ -575,7 +576,7 @@ function openNoteBinding(chosen: NoteKey & { trashed: boolean }) {
             </div>
             <div class="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center" data-note-empty>
               <UIcon name="i-material-symbols-edit-note-outline" class="size-10 text-dimmed" />
-              <p class="text-sm text-muted">{{ $t("note.empty.open") }}</p>
+              <EmptyState :text="$t('note.empty.open')" />
               <div class="flex items-center gap-4 text-sm text-muted">
                 <span class="flex items-center gap-1.5">{{ $t("note.action.search") }}<UKbd v-for="kbd in searchKbds" :key="kbd" :value="kbd" size="sm" /></span>
                 <span class="flex items-center gap-1.5">{{ $t("note.action.new") }}<UKbd value="n" size="sm" /></span>

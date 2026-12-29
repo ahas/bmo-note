@@ -5,6 +5,7 @@
 
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import HintTip from "bmo-ui/app/components/HintTip.vue";
 import SearchText from "bmo-ui/app/components/SearchText.vue";
 import { countLocale } from "bmo-ui/app/domain/numbers";
@@ -68,8 +69,8 @@ function pressed(note: NoteMeta, event: MouseEvent): void {
             </div>
           </div>
           <p v-else-if="props.trash.stand === 'failed' && props.trash.rows.length === 0" role="alert" class="px-4 py-2 text-sm text-error">{{ $t("note.error.section_failed") }}</p>
-          <p v-else-if="props.trash.rows.length === 0" class="px-4 py-2 text-sm text-dimmed">{{ $t("note.empty.trash") }}</p>
-          <p v-else-if="shown.length === 0" class="px-4 py-2 text-sm text-dimmed">{{ $t("note.search.none") }}</p>
+          <EmptyState v-else-if="props.trash.rows.length === 0" :text="$t('note.empty.trash')" class="px-4 py-2" />
+          <EmptyState v-else-if="shown.length === 0" :text="$t('note.search.none')" class="px-4 py-2" />
           <ul v-else class="flex flex-col">
             <li v-for="note in shown" :key="note.id" class="px-2">
               <a :href="props.hrefOf(note)" class="focus-inset flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-sm transition-colors select-none hover:bg-elevated active:bg-accented" draggable="false" @click="pressed(note, $event)">

@@ -5,6 +5,7 @@
 
 import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
 
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import NoteFolderRow from "./NoteFolderRow.vue";
 import NoteRow from "./NoteRow.vue";
 import { rowInset } from "../domain/navigator";
@@ -104,8 +105,8 @@ const inner = computed(() => props.node.depth + 1);
       <li v-else-if="rows.stand === 'failed' && rows.rows.length === 0" role="alert" class="flex h-8 items-center pe-3 text-sm text-error" :style="{ paddingInlineStart: `calc(${rowInset(inner)} + 0.5rem)` }">
         <span class="truncate">{{ $t("note.error.section_failed") }}</span>
       </li>
-      <li v-else-if="rows.rows.length === 0 && props.node.children.length === 0" class="flex h-8 items-center pe-3 text-sm text-dimmed" :style="{ paddingInlineStart: `calc(${rowInset(inner)} + 0.5rem)` }" data-empty-folder>
-        <span class="truncate">{{ $t("note.empty.folder") }}</span>
+      <li v-else-if="rows.rows.length === 0 && props.node.children.length === 0" data-empty-folder>
+        <EmptyState :text="$t('note.empty.folder')" class="px-3 py-1.5" />
       </li>
       <template v-else>
         <li v-for="note in rows.rows" :key="`${note.owner}/${note.id}`">

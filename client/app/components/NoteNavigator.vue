@@ -174,6 +174,7 @@ function bookmarkChosen(bookmark: NoteBookmark): boolean {
           </template>
         </NoteSection>
         <NoteSection
+          v-if="board.sections.shared.stand !== 'ready' || board.sections.shared.rows.length > 0"
           :name="$t('note.section.shared')"
           :rows="board.sections.shared.rows"
           :stand="board.sections.shared.stand"
@@ -181,7 +182,7 @@ function bookmarkChosen(bookmark: NoteBookmark): boolean {
           :appending="board.sections.shared.appending"
           :folded="board.prefs.value.folded.shared"
           :sort="board.prefs.value.sorts.shared"
-          :empty="$t('note.empty.shared')"
+          empty=""
           :chosen="props.chosen"
           :items-of="props.itemsOf"
           :href-of="props.hrefOf"
