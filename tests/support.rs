@@ -12,6 +12,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::response::Json;
 use axum::routing::{post, put};
+use bmo_app_testing::HeldPort;
 use bmo_note::settings::Settings;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -213,12 +214,11 @@ pub fn size_of(doc: &Value) -> i64 {
   serde_json::to_vec(doc).expect("a document writes").len() as i64
 }
 
-/// A port held for a test service: the open listener and the address it answers at. A test hands the
-/// listener to `Ran::start` without letting go of it, so no other test can be given the same port
-/// between the probe and the bind.
+/// A port held for a test service: the open listener and the address it answers at. The port stays the
+/// test process's after the listener closes, so a stopped server's address is refused.
 pub async fn held_port() -> (TcpListener, SocketAddr) {
-  let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port is free");
-  let address = listener.local_addr().expect("the listener names its address");
+  let address = HeldPort::take().address();
+  let listener = TcpListener::bind(address).await.expect("a held port opens");
   (listener, address)
 }
 

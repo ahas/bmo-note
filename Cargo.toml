@@ -92,6 +92,8 @@ sha2.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+# The port a test's server listens on, held so that a stopped server's address stays refused.
+bmo-app-testing = { path = "../../base/app-sdk/crates/testing" }
 # The hosted tool's manifest and the app's declaration, read by the tool's tests.
 toml.workspace = true
 
